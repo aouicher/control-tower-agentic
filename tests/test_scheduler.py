@@ -67,7 +67,8 @@ class GuardTests(unittest.TestCase):
                     'find . -type f -name "*.md" -newermt 2026-11-20', r'grep -rn "^- \[ \]" work team', 'grep -rln "#to-triage" .',
                     'grep -E "red|amber" work/projects', 'grep -c "^## " journal/reports/a.md', 'grep -rn "--include=*.md" "x" work',
                     'grep -e "a" -e "b" -r work', 'ls work/areas', 'grep -rn -m 5 -e x work', 'grep -rlic "--include=*.md" x work', 'ls -la work',
-                    'grep -rn -- "-x" work', 'find work -mtime -1 -name "*.md"', 'find work -size -10k', 'grep -r x work'):
+                    'grep -rn -- "-x" work', 'find .claude/adapters -name "*.md"', 'ls .claude/skills', 'grep -rn "x" work --include "*.md"',
+                    'grep -rn "x" work "--include=*.md" --exclude-dir .obsidian', 'find work -mtime -1 -name "*.md"', 'find work -size -10k', 'grep -r x work'):
             with self.subTest(allowed=cmd):
                 self.assertIsNone(search(cmd), cmd)
         for cmd in ('ls ~/.ssh', 'ls /etc', 'ls ..', 'ls journal/../..', 'grep -r token ~/.aws', 'find / -name x', 'find . -exec rm {} ;',
@@ -84,7 +85,8 @@ class GuardTests(unittest.TestCase):
                     'grep -r x -- -/../../etc', 'find work -newer /etc/passwd',
                     'grep {.,/home/sam/.config/g?/hosts.yml}', 'grep -e {.,/etc/passwd}', 'grep -r -e {.,/home/sam/Dev}', 'grep /etc/pass*',
                     'grep -r x *', 'ls *', 'find . -name {x,y}', 'ls -1 journal/reports/*-triage.md', 'ls ~',
-                    'grep -h . =gh', 'grep "x" =python3'):
+                    'grep -h . =gh', 'grep "x" =python3', 'grep x a#b;cat /etc/passwd', 'grep x work # c', 'ls .claude',
+                    'find .claude/adapters/../ -name x', 'ls .claude/settings.local.json'):
             with self.subTest(refused=cmd):
                 self.assertIsNotNone(search(cmd), cmd)
 

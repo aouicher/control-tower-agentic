@@ -281,8 +281,8 @@ class CommandHostsTests(unittest.TestCase):
             st = settings(a)
             self.assertLessEqual({'Bash(ls:*)', 'Bash(find:*)', 'Bash(grep:*)'}, set(st['permissions']['allow']), 'no Glob or Grep tool any more')
             deny = st['sandbox']['filesystem']['denyRead']  # a recursive grep over the vault never reads these
-            for rel in ('.mcp.json', '.claude/settings.json', '.claude/settings.local.json', '.env', '.git', '.obsidian'):
-                self.assertIn('/' + os.path.join(a['vault_path'], rel), deny)
+            for rel in ('**/.mcp.json', '**/.claude/settings*.json', '**/.env*', '**/.git', '**/.obsidian', '**/*credentials*'):
+                self.assertIn('/' + os.path.join(a['vault_path'], rel), deny, 'at any depth: the sandbox takes globs (runtime fact F13)')
             for grant in ('Bash(grep:*)', 'Bash(ls:*)', 'Bash(find:*)'):  # the installer adds them for the guard to check, nobody grants them
                 with self.subTest(grant), self.assertRaises(install.InstallError):
                     install.install(dict(a, job_permissions={'acme-brief': [grant]}), dry_run=True, log=lambda *x: None)

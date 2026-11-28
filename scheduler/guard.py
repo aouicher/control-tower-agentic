@@ -33,7 +33,8 @@ BASH_RULES = [
     (r':\(\)\s*\{', 'fork bomb'),
     (r'\b(printenv|env)\s*($|[|;&>])', 'environment dump'),
     (r'(^|[\s/])\.env(\.[\w-]+)?\b', 'reads an .env file'),
-    (r'\.ssh\b|id_(rsa|ed25519)|\.aws/credentials|\.netrc|\.npmrc|\.git-credentials|security\s+find-|\.config/gh\b|\.claude/|\.docker/config|\.kube/config|\.config/gcloud', 'reads credentials'),
+    (r'\.ssh\b|id_(rsa|ed25519)|\.aws/credentials|\.netrc|\.npmrc|\.git-credentials|security\s+find-|\.config/gh\b|\.docker/config|\.kube/config|\.config/gcloud', 'reads credentials'),
+    (r'\.claude/', 'reads Claude settings'),  # not for ls, find and grep: their paths get the read rule (skills, adapters, rules)
     (r'\bgh\s+(pr|issue)\s+(create|merge|close|reopen|comment|edit|review|ready)\b', 'GitHub write (pull request or issue)'),
     (r'\bgh\s+(repo|release|workflow|secret|variable)\s+(create|delete|edit|run|set|remove)\b', 'GitHub write (repository)'),
     (r'\bgh\s+api\b.*(\s-X\b|--method|\s-f\s|\s-F\s|--field|--raw-field|--input)', 'GitHub API write'),
@@ -204,10 +205,10 @@ def search_command_reason(words, cmd, event, vault):
     A recursive search may cross the vault's secret files: the sandbox denies reading them (sandbox_settings in the installer)."""
     name, args, paths, given = words[0], words[1:], [], False
     refused = f'{name} option not allowed in jobs: {cmd[:120]}'
-    if SUBSTITUTION.search(cmd) or any(re.fullmatch(r'[|;&<>()]+', w) for w in shlex.shlex(cmd, posix=True, punctuation_chars=True)):
-        return f'one plain command, without pipes, redirections or substitutions: {cmd[:120]}'
+    if SUBSTITUTION.search(cmd) or re.search(r'[|;&<>()#]', unquoted(cmd)):  # the guard and the shell end the command at the same place
+        return f'one plain command, without pipes, redirections, comments or substitutions: {cmd[:120]}'
     if re.search(r'[{}*?\[\]~]|(^|\s)=', unquoted(cmd)):  # the shell would turn a pattern into more paths: grep {.,/etc/x}, zsh =gh
-        return f'quote every pattern, with no unquoted wildcard or brace (use find -name "*.md"): {cmd[:120]}'
+        return f'quote every pattern and glob ("--include=*.md", find -name "*.md"), with no unquoted wildcard or brace: {cmd[:120]}'
     if name == 'find':
         if args and args[0].startswith('-'):
             return f'find starts with the folders it lists: {cmd[:120]}'
@@ -223,6 +224,8 @@ def search_command_reason(words, cmd, event, vault):
                 paths.append(a)
             elif a == '--':
                 done = True
+            elif a in ('--include', '--exclude', '--exclude-dir'):
+                skip = True
             elif a.startswith('--'):
                 if not GREP_LONG.fullmatch(a):
                     return refused
@@ -263,8 +266,9 @@ def check(event, vault):
     inp = event.get('tool_input') or {}
     if tool == 'Bash':
         cmd = str(inp.get('command', ''))
+        search = cmd.split(None, 1)[0] in SEARCH_COMMANDS if cmd.strip() else False
         for rx, reason in BASH_RULES:
-            if re.search(rx, cmd, re.I):
+            if re.search(rx, cmd, re.I) and not (search and rx == r'\.claude/'):
                 return f'{reason}: {cmd[:120]}'
         try:
             words = shlex.split(cmd)
