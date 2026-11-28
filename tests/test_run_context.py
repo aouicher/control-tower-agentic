@@ -5,6 +5,7 @@ import glob
 import os
 import re
 import sys
+import tempfile
 import unittest
 from zoneinfo import ZoneInfo
 
@@ -94,13 +95,22 @@ class NoDateOrLsInJobsTests(unittest.TestCase):
     def test_jobs_search_the_vault_with_ls_find_and_grep(self):
         for path in shipped('packs/*/jobs/*/prompt.md.tmpl') + shipped('core/jobs/*/prompt.md.tmpl'):
             with self.subTest(prompt=os.path.relpath(path, ROOT)):  # Claude Code 2.1.332 has no Glob or Grep tool; the guard checks the paths
-                self.assertIn('List and search the vault with `ls`, `find` and `grep`, on vault paths only', open(path, encoding='utf-8').readline())
+                first = open(path, encoding='utf-8').readline()
+                self.assertIn('List and search the vault with `ls`, `find` and `grep`, on vault paths only', first)
+                self.assertIn('`grep -rl "text" work team "--include=*.md"`', first)  # jobs wrote --include=*.md unquoted until shown the form
+        sys.path.insert(0, os.path.join(ROOT, 'scheduler'))
+        import guard
+        with tempfile.TemporaryDirectory() as vault:
+            for cmd in ('grep -rl "text" work team "--include=*.md"', 'find work -name "*.md"'):
+                with self.subTest(cmd=cmd):  # the form every prompt shows is one the guard lets through
+                    self.assertIsNone(guard.check({'tool_name': 'Bash', 'tool_input': {'command': cmd}, 'cwd': vault}, vault))
 
     def test_the_search_commands_skills_show_pass_the_guard(self):
         sys.path.insert(0, os.path.join(ROOT, 'scheduler'))
         import guard
         for path in (shipped('core/vault/.claude/skills/*/SKILL.md') + shipped('packs/*/vault/.claude/skills/*/SKILL.md*')
-                     + shipped('core/vault/CLAUDE.md.tmpl') + shipped('packs/*/vault/.claude/rules/*') + shipped('packs/*/routines/*.md')):
+                     + shipped('core/vault/CLAUDE.md.tmpl') + shipped('packs/*/vault/.claude/rules/*') + shipped('packs/*/routines/*.md')
+                     + shipped('packs/*/jobs/*/prompt.md.tmpl') + shipped('core/jobs/*/prompt.md.tmpl')):
             for cmd in re.findall(r'`((?:grep|ls|find) [^`]*)`', open(path, encoding='utf-8').read()):
                 with self.subTest(path=os.path.relpath(path, ROOT), cmd=cmd):  # a job that follows the skill runs it as written
                     self.assertNotRegex(guard.unquoted(cmd), r'[{}*?\[\]~]')
