@@ -12,7 +12,7 @@
   "routines": ["daily-note", "weekly-review", "morning-brief"],
   "capabilities": {
     "required": ["calendar"],
-    "optional": ["tracker", "analytics", "crm", "email"]
+    "optional": ["tracker", "analytics", "crm", "email", "docs"]
   },
   "questions": [
     {"id": "calendar_tool", "ask": "Which calendar do you use?", "capability": "calendar",
@@ -24,6 +24,8 @@
     {"id": "crm_tool", "ask": "Which CRM holds customer feedback and accounts?", "capability": "crm",
      "choices": ["hubspot", "none"]},
     {"id": "email_tool", "ask": "Which email do you use?", "capability": "email",
-     "choices": ["gmail", "none"]}
+     "choices": ["gmail", "none"]},
+    {"id": "docs_tool", "ask": "Where are your documents and wiki?", "capability": "docs",
+     "choices": ["notion", "none"]}
   ]
 }

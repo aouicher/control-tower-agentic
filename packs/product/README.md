@@ -17,7 +17,7 @@ For product managers, product leads and heads of product. It adapts the neutral 
 
 ## Capabilities
 
-Required: `calendar`. Optional: `tracker`, `analytics`, `crm`, `email` (for your own reports). Jobs degrade gracefully and say what they could not read.
+Required: `calendar`. Optional: `tracker`, `analytics`, `crm`, `email` and `docs` (for your own reports). Jobs degrade gracefully and say what they could not read.
 
 ## First week
 

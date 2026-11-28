@@ -30,7 +30,7 @@ def section(text, title):
 class MatchToolsTests(unittest.TestCase):
     def test_the_names_the_user_gave(self):
         out = toolnames.match_tools('Jira and Amplitude', ['marketing'])
-        self.assertEqual(out['tools'], {'analytics': 'amplitude', 'crm': 'none', 'tracker': 'jira', 'calendar': 'none', 'email': 'none'},
+        self.assertEqual(out['tools'], {'analytics': 'amplitude', 'crm': 'none', 'tracker': 'jira', 'calendar': 'none', 'email': 'none', 'docs': 'none'},
                          'every capability the user did not name is none, a single-tool one included')
         self.assertEqual((out['conflicts'], out['unknown']), ({}, []))
         out = toolnames.match_tools('jira, linear', ['marketing'])
@@ -38,10 +38,11 @@ class MatchToolsTests(unittest.TestCase):
         self.assertNotIn('tracker', out['tools'], 'a conflict is asked, never guessed')
         self.assertEqual(toolnames.match_tools('We use GA4 mostly', ['product'])['tools']['analytics'], 'google-analytics')
         self.assertEqual(toolnames.match_tools('Google Calendar, gcal', ['product'])['tools']['calendar'], 'google-calendar')
-        self.assertEqual(toolnames.match_tools('Jira; Notion', ['product'])['unknown'], ['Notion'])
-        self.assertEqual(toolnames.match_tools('Jira, and Notion or Slack', ['product'])['unknown'], ['Notion', 'Slack'])
+        self.assertEqual(toolnames.match_tools('Jira; Confluence', ['product'])['unknown'], ['Confluence'])
+        self.assertEqual(toolnames.match_tools('Jira, and Confluence or Slack', ['product'])['unknown'], ['Confluence', 'Slack'])
         self.assertEqual(toolnames.match_tools('JIRA', ['product'])['tools']['tracker'], 'jira')
         self.assertEqual(toolnames.match_tools('Jira, Gmail', ['developer'])['tools']['email'], 'gmail')
+        self.assertEqual(toolnames.match_tools('Notion', ['marketing'])['tools']['docs'], 'notion')
         self.assertEqual(toolnames.match_tools('Jira, Log AWS', ['engineering'])['tools']['logs'], 'cloudwatch')
         out = toolnames.match_tools('GitHub Issues and GitHub', ['engineering'])
         self.assertEqual((out['tools']['tracker'], out['tools']['code']), ('github-issues', 'github'), 'the longest name wins its words')
@@ -50,10 +51,10 @@ class MatchToolsTests(unittest.TestCase):
 
     def test_capabilities_outside_the_chosen_packs_never_come_back(self):
         out = toolnames.match_tools('GitHub, Sentry, HubSpot', ['marketing'])
-        self.assertEqual(set(out['tools']), {'analytics', 'crm', 'tracker', 'calendar', 'email'})
+        self.assertEqual(set(out['tools']), {'analytics', 'crm', 'tracker', 'calendar', 'email', 'docs'})
         self.assertEqual(out['tools']['crm'], 'hubspot')
         self.assertEqual(out['unknown'], ['GitHub', 'Sentry'], 'a tool none of the chosen profiles uses is offered as a new connection')
-        self.assertEqual(set(toolnames.known_tools(['developer'])), {'code', 'tracker', 'errors', 'calendar', 'email'})
+        self.assertEqual(set(toolnames.known_tools(['developer'])), {'code', 'tracker', 'errors', 'calendar', 'email', 'docs'})
 
     def test_a_tool_said_not_to_be_used_is_left_out(self):
         out = toolnames.match_tools("Linear, not Jira; we don't use GitHub", ['engineering'])
@@ -87,7 +88,7 @@ class MatchToolsTests(unittest.TestCase):
 
     def test_every_known_tool_fits_on_one_screen(self):
         tools = sum(toolnames.known_tools(install.list_packs()).values(), [])
-        self.assertLessEqual(len(tools), 16, 'the tool question shows at most 4 questions of 4 on one screen')
+        self.assertLessEqual(len(tools), 16, 'the tool question shows at most 4 questions of 4 on one screen')  # full: the next tool needs a second screen
 
     def test_whole_words_only(self):
         self.assertEqual(toolnames.match_tools('nonlinear jiraffe', ['product'])['tools']['tracker'], 'none')
