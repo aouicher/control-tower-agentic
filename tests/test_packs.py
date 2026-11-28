@@ -22,7 +22,7 @@ RENDER = os.path.join(ROOT, 'installer', 'render.py')
 PACKS_DIR = os.path.join(ROOT, 'packs')
 ADAPTERS_DIR = os.path.join(ROOT, 'adapters')
 
-CAPABILITIES = {'calendar', 'tracker', 'code', 'errors', 'quality', 'logs', 'analytics', 'crm', 'email'}
+CAPABILITIES = {'calendar', 'tracker', 'code', 'errors', 'quality', 'logs', 'analytics', 'crm', 'email', 'docs'}
 ACCESS = {'mcp', 'cli', 'api'}
 STATUS = {'documented', 'verified'}
 CONTRACT_SECTIONS = ['Purpose', 'Inputs', 'Outputs', 'Pagination', 'Read-only', 'Failure']
@@ -316,6 +316,26 @@ class AdapterTests(unittest.TestCase):
                 man = json.load(open(os.path.join(ADAPTERS_DIR, cap, tool + '.json'), encoding='utf-8'))
                 for perm in man['permissions_allow']:
                     self.assertFalse(risky.search(perm), f'{cap}/{tool}: permission "{perm}" looks like a write permission')
+
+    def test_every_pack_offers_notion_for_docs_with_read_tools_only(self):
+        for pack in pack_ids():
+            man = json.load(open(os.path.join(PACKS_DIR, pack, 'pack.json'), encoding='utf-8'))
+            with self.subTest(pack=pack):
+                self.assertIn('docs', man['capabilities']['optional'])
+                self.assertIn({'id': 'docs_tool', 'ask': 'Where are your documents and wiki?', 'capability': 'docs', 'choices': ['notion', 'none']},
+                              man['questions'])
+                for job in os.listdir(os.path.join(PACKS_DIR, pack, 'jobs')):
+                    caps = json.load(open(os.path.join(PACKS_DIR, pack, 'jobs', job, 'job.json'), encoding='utf-8')).get('capabilities', {})
+                    self.assertNotIn('docs', caps.get('required', []) + caps.get('optional', []))
+        notion = json.load(open(os.path.join(ADAPTERS_DIR, 'docs', 'notion.json'), encoding='utf-8'))
+        self.assertEqual(notion['install'], ['claude mcp add --scope project --transport http notion https://mcp.notion.com/mcp'])
+        self.assertEqual(notion['permissions_allow'], ['mcp__notion__notion-search', 'mcp__notion__notion-fetch',
+                                                       'mcp__notion__notion-query-data-sources', 'mcp__notion__notion-get-comments',
+                                                       'mcp__notion__notion-get-users'])
+        self.assertFalse(notion['read_only'])  # no read-only mode on Notion's side: the allowed tools are the limit
+        for tool in ('notion-create-pages', 'notion-update-page', 'notion-delete-pages', 'notion-move-pages', 'notion-duplicate-page',
+                     'notion-create-comment', 'notion-connector-search', 'notion-download-attachment', 'notion-spawn-session'):
+            self.assertIn(f'mcp__notion__{tool}', notion['permissions_deny'])
 
     def test_every_pack_offers_gmail_read_only_for_email(self):
         for pack in pack_ids():

@@ -46,7 +46,7 @@ from plan import (ID_RE, MY_PACK, MY_REPORTS, REPO, TOOLS_KEY_ANYWHERE, CorePoli
                   EVERYWHERE_MARK, file_sha256, our_shortcut, remove_shortcut, tool_connection, user_skill_path, vault_files)
 
 VERSION = '0.1.0'
-CAPABILITIES = ['calendar', 'tracker', 'code', 'errors', 'quality', 'logs', 'analytics', 'crm', 'email']
+CAPABILITIES = ['calendar', 'tracker', 'code', 'errors', 'quality', 'logs', 'analytics', 'crm', 'email', 'docs']
 BASE_ALLOW = ['Read', 'Grep', 'Glob', 'Bash(ls:*)', 'Bash(find:*)', 'Bash(grep:*)']  # Claude Code 2.1.332 has no Glob or Grep tool: jobs
 # list and search the vault with ls, find and grep, which the guard limits to readable vault paths (dates: the Run context)
 BASE_DENY = ['Agent', 'Skill']  # no sub-agent, and no skill that could bring its own tools: jobs read skill files with Read

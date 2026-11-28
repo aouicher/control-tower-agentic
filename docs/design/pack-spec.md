@@ -104,7 +104,7 @@ A pack outside this repository, listed in the answers under `pack_dirs`, follows
 
 ## 4. Capabilities and adapters
 
-Capability ids: `calendar`, `tracker` (issues and sprints), `code` (pull requests and releases), `errors` (error tracking), `quality` (code quality gates), `logs` (log search and metrics), `analytics` (product or web analytics), `crm` (customers, campaigns, email), `email` (your own mailbox, read only by reports you set up yourself).
+Capability ids: `calendar`, `tracker` (issues and sprints), `code` (pull requests and releases), `errors` (error tracking), `quality` (code quality gates), `logs` (log search and metrics), `analytics` (product or web analytics), `crm` (customers, campaigns, email), `email` (your own mailbox, read only by reports you set up yourself), `docs` (documents and wiki, likewise).
 
 ```
 adapters/<capability>/

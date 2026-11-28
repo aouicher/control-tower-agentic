@@ -62,6 +62,17 @@ class PolicyTests(unittest.TestCase):
         for tool in ('search_threads', 'get_thread', 'get_message', 'list_labels', 'list_spam_reports'):
             self.assertIsNone(plan.permission_problem(f'mcp__gmail__{tool}'))
 
+    def test_notion_tools_that_act_are_never_granted(self):
+        for tool in ('notion-create-pages', 'notion-update-page', 'notion-move-pages', 'notion-duplicate-page', 'notion-delete-pages',
+                     'notion-create-comment', 'notion-restore-version', 'notion-restore-pages', 'notion-spawn-session',
+                     'notion-convert-page-to-skill', 'notion-resolve-suggested-edit', 'notion-calendar-cancel-events',
+                     'notion-link-meeting-note-to-calendar-event', 'notion-complete-mcp-setup', 'notion-append-blocks',
+                     'notion-lock-page', 'notion-reorder-pages', 'notion-transfer-page', 'notion-unpublish-page'):
+            with self.subTest(tool=tool):  # Notion has no read-only mode: the tool names are the only limit
+                self.assertIsNotNone(plan.permission_problem(f'mcp__notion__{tool}'))
+        for tool in ('notion-search', 'notion-fetch', 'notion-query-data-sources', 'notion-get-comments', 'notion-get-users', 'notion-list-page-backlinks', 'get_transfer', 'get_lock_status'):
+            self.assertIsNone(plan.permission_problem(f'mcp__notion__{tool}'))
+
     def test_generic_file_readers_are_never_granted(self):
         # jobs read with Read, Grep and Glob, which the guard keeps in the vault; GNU `date -f FILE` reads any file
         for rule in ('Bash(date:*)', 'Bash(date -f x)', 'Bash(date)', 'Bash(cat:*)', 'Bash(ls:*)', 'Bash(ls -la)', 'Bash(head -n 5 x)',

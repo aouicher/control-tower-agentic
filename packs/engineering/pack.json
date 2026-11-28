@@ -12,7 +12,7 @@
   "routines": ["daily-note", "weekly-review", "morning-brief", "overnight-health"],
   "capabilities": {
     "required": ["calendar"],
-    "optional": ["tracker", "code", "errors", "quality", "logs", "email"]
+    "optional": ["tracker", "code", "errors", "quality", "logs", "email", "docs"]
   },
   "questions": [
     {"id": "calendar_tool", "ask": "Which calendar do you use?", "capability": "calendar",
@@ -28,6 +28,8 @@
     {"id": "logs_tool", "ask": "Where do your service logs live?", "capability": "logs",
      "choices": ["cloudwatch", "datadog", "none"]},
     {"id": "email_tool", "ask": "Which email do you use?", "capability": "email",
-     "choices": ["gmail", "none"]}
+     "choices": ["gmail", "none"]},
+    {"id": "docs_tool", "ask": "Where are your documents and wiki?", "capability": "docs",
+     "choices": ["notion", "none"]}
   ]
 }
