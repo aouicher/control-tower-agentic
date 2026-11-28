@@ -54,6 +54,14 @@ class PolicyTests(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIsNotNone(plan.permission_problem(rule))
 
+    def test_mail_tools_that_act_are_never_granted(self):
+        for tool in ('forward', 'forward_message', 'trash_thread', 'untrash_message', 'mark_thread_spam', 'unmark_message_spam',
+                     'label_message', 'unlabel_thread', 'modify_message', 'batch_modify', 'unsubscribe', 'mute_thread'):
+            with self.subTest(tool=tool):  # one "Allow anyway" would let every later run forward or trash the user's mail
+                self.assertIsNotNone(plan.permission_problem(f'mcp__gmail__{tool}'))
+        for tool in ('search_threads', 'get_thread', 'get_message', 'list_labels', 'list_spam_reports'):
+            self.assertIsNone(plan.permission_problem(f'mcp__gmail__{tool}'))
+
     def test_generic_file_readers_are_never_granted(self):
         # jobs read with Read, Grep and Glob, which the guard keeps in the vault; GNU `date -f FILE` reads any file
         for rule in ('Bash(date:*)', 'Bash(date -f x)', 'Bash(date)', 'Bash(cat:*)', 'Bash(ls:*)', 'Bash(ls -la)', 'Bash(head -n 5 x)',

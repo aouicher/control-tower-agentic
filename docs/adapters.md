@@ -12,6 +12,7 @@ Jobs and skills ask for a **capability**, not a product. You choose the tool for
 | `logs` | Service logs | CloudWatch, Datadog |
 | `analytics` | Product and web metrics | Google Analytics, Amplitude |
 | `crm` | Customers and deals | HubSpot |
+| `email` | Your mailbox, for your own reports and when you ask in the vault (no kit report reads it) | Gmail |
 
 ## How an adapter works
 
@@ -38,7 +39,7 @@ Say "connect" and the tool's name anyway: `/control-tower` asks how it connects.
 
 - **An MCP address** (a URL): after your yes, Claude adds it to the vault's `.mcp.json` (`configure.py add-server`: an `https` address on a public host, with no key, password or parameters in it; anything else is for a developer to set up), you sign in with `/mcp`, and you choose which of its read tools reports may use (tools that act are never offered). `configure.py add-connection --server` records it as `connections.<id>` in the answers, with a fingerprint of its entry, like a known tool.
 - **A command-line tool** (usually for developers): you name the command and choose which of its read subcommands reports may use. Its web addresses come from `adapters/commands.json` or from your answer (`configure.py add-command --host`, or `--no-network`); `configure.py add-connection --command` refuses a command whose addresses are not known yet.
-- **A claude.ai connector** (Gmail): it works when you talk to Claude, but reports on this computer cannot use it. `configure.py add-connection --connector <name>` records it for your reports that run on claude.ai as cloud routines; its tools are the ones allowed for the connector on claude.ai.
+- **A claude.ai connector** (Google Drive, for example): it works when you talk to Claude, but reports on this computer cannot use it. `configure.py add-connection --connector <name>` records it for your reports that run on claude.ai as cloud routines; its tools are the ones allowed for the connector on claude.ai.
 
 A connection gives no report anything by itself: reports use it once you choose it as a source for one of your own reports. `configure.py remove-connection` forgets it; a command's recorded addresses cannot be removed while a connection uses the command.
 

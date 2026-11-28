@@ -75,7 +75,7 @@ Day-to-day commands such as `/today`, `/inbox`, `/weekly-review` and `/meeting` 
 | **Skills** | Commands such as `/today`, `/inbox`, `/weekly-review`, `/meeting`, `/research`, plus profile skills (standup, campaign brief, PRD draft, postmortem...). |
 | **Scheduled reports** | Read-only reports written into the vault each morning or week (pull requests, error triage, campaign metrics, product digest...). |
 | **Cloud routines** | Optional reports that run on claude.ai, even when your computer is off; Claude creates only the ones you choose. |
-| **Your tools** | Read-only connections to Jira, Linear, GitHub, Sentry, Rollbar, SonarQube, CloudWatch, Datadog, Google Calendar, Google Analytics, Amplitude, HubSpot, Asana, and any tool you already use in Claude. |
+| **Your tools** | Read-only connections to Jira, Linear, GitHub, Sentry, Rollbar, SonarQube, CloudWatch, Datadog, Google Calendar, Gmail, Google Analytics, Amplitude, HubSpot, Asana, and any tool you already use in Claude. |
 
 | Projects, initiatives, people and teams at a glance | A weekly review written from your tasks |
 |---|---|

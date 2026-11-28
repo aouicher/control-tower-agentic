@@ -12,7 +12,7 @@
   "routines": ["daily-note", "weekly-review", "morning-brief"],
   "capabilities": {
     "required": ["code"],
-    "optional": ["tracker", "errors", "calendar"]
+    "optional": ["tracker", "errors", "calendar", "email"]
   },
   "questions": [
     {"id": "code_tool", "ask": "Where do your pull requests live?", "capability": "code",
@@ -22,6 +22,8 @@
     {"id": "errors_tool", "ask": "Which error tracker do you use?", "capability": "errors",
      "choices": ["rollbar", "sentry", "none"]},
     {"id": "calendar_tool", "ask": "Which calendar do you use?", "capability": "calendar",
-     "choices": ["google-calendar", "none"]}
+     "choices": ["google-calendar", "none"]},
+    {"id": "email_tool", "ask": "Which email do you use?", "capability": "email",
+     "choices": ["gmail", "none"]}
   ]
 }

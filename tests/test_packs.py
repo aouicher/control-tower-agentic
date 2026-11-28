@@ -22,7 +22,7 @@ RENDER = os.path.join(ROOT, 'installer', 'render.py')
 PACKS_DIR = os.path.join(ROOT, 'packs')
 ADAPTERS_DIR = os.path.join(ROOT, 'adapters')
 
-CAPABILITIES = {'calendar', 'tracker', 'code', 'errors', 'quality', 'logs', 'analytics', 'crm'}
+CAPABILITIES = {'calendar', 'tracker', 'code', 'errors', 'quality', 'logs', 'analytics', 'crm', 'email'}
 ACCESS = {'mcp', 'cli', 'api'}
 STATUS = {'documented', 'verified'}
 CONTRACT_SECTIONS = ['Purpose', 'Inputs', 'Outputs', 'Pagination', 'Read-only', 'Failure']
@@ -316,6 +316,24 @@ class AdapterTests(unittest.TestCase):
                 man = json.load(open(os.path.join(ADAPTERS_DIR, cap, tool + '.json'), encoding='utf-8'))
                 for perm in man['permissions_allow']:
                     self.assertFalse(risky.search(perm), f'{cap}/{tool}: permission "{perm}" looks like a write permission')
+
+    def test_every_pack_offers_gmail_read_only_for_email(self):
+        for pack in pack_ids():
+            man = json.load(open(os.path.join(PACKS_DIR, pack, 'pack.json'), encoding='utf-8'))
+            with self.subTest(pack=pack):  # a tool to choose, never a source a kit job reads by itself
+                self.assertIn('email', man['capabilities']['optional'])
+                self.assertIn({'id': 'email_tool', 'ask': 'Which email do you use?', 'capability': 'email', 'choices': ['gmail', 'none']},
+                              man['questions'])
+                for job in os.listdir(os.path.join(PACKS_DIR, pack, 'jobs')):
+                    caps = json.load(open(os.path.join(PACKS_DIR, pack, 'jobs', job, 'job.json'), encoding='utf-8')).get('capabilities', {})
+                    self.assertNotIn('email', caps.get('required', []) + caps.get('optional', []))
+        gmail = json.load(open(os.path.join(ADAPTERS_DIR, 'email', 'gmail.json'), encoding='utf-8'))
+        self.assertEqual(gmail['permissions_allow'], ['mcp__gmail__search_threads', 'mcp__gmail__get_thread', 'mcp__gmail__get_message',
+                                                      'mcp__gmail__list_labels'])
+        for tool in ('send_message', 'reply', 'forward', 'create_draft', 'update_draft', 'trash_message', 'trash_thread',
+                     'label_message', 'label_thread', 'update_message_labels', 'create_filter', 'mark_thread_spam'):
+            self.assertIn(f'mcp__gmail__{tool}', gmail['permissions_deny'])
+        self.assertTrue(gmail['read_only'])
 
 
 class DatedNamesTests(unittest.TestCase):

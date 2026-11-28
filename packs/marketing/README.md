@@ -17,7 +17,7 @@ For marketing leads, marketers and content teams. It turns the vault into a plac
 
 ## Tools it can use (all optional)
 
-Analytics, CRM, task tracker and calendar. Without them the pack still works from your notes: the weekly report simply asks you for figures instead.
+Analytics, CRM, task tracker and calendar, and your mailbox for your own reports. Without them the pack still works from your notes: the weekly report simply asks you for figures instead.
 
 ## Your first week
 

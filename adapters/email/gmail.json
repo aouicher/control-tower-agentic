@@ -1,0 +1,57 @@
+{
+  "tool": "gmail",
+  "capability": "email",
+  "aliases": [
+    "google mail"
+  ],
+  "access": "mcp",
+  "connect": "developer",
+  "setup_url": "https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server",
+  "install": [],
+  "setup_steps": [
+    "In a Google Cloud project, enable the Gmail API and the Gmail MCP API, then create an OAuth client with \"Use this client for an AI-powered agent\" selected and only the https://www.googleapis.com/auth/gmail.readonly scope on its consent screen: https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server",
+    "From the vault folder, add the remote server https://gmailmcp.googleapis.com/mcp/v1 to Claude Code as \"gmail\" at project scope (claude mcp add --scope project --transport http gmail https://gmailmcp.googleapis.com/mcp/v1), with that OAuth client, following Claude Code's documentation for an OAuth client id and secret.",
+    "Complete the sign-in (run /mcp in Claude Code) with the mailbox the reports will read."
+  ],
+  "env": [],
+  "permissions_allow": [
+    "mcp__gmail__search_threads",
+    "mcp__gmail__get_thread",
+    "mcp__gmail__get_message",
+    "mcp__gmail__list_labels"
+  ],
+  "permissions_deny": [
+    "mcp__gmail__send_message",
+    "mcp__gmail__reply",
+    "mcp__gmail__forward",
+    "mcp__gmail__create_draft",
+    "mcp__gmail__update_draft",
+    "mcp__gmail__get_draft",
+    "mcp__gmail__list_drafts",
+    "mcp__gmail__trash_message",
+    "mcp__gmail__trash_thread",
+    "mcp__gmail__untrash_message",
+    "mcp__gmail__untrash_thread",
+    "mcp__gmail__label_message",
+    "mcp__gmail__label_thread",
+    "mcp__gmail__unlabel_message",
+    "mcp__gmail__unlabel_thread",
+    "mcp__gmail__update_message_labels",
+    "mcp__gmail__apply_sensitive_message_label",
+    "mcp__gmail__apply_sensitive_thread_label",
+    "mcp__gmail__create_label",
+    "mcp__gmail__update_label",
+    "mcp__gmail__create_filter",
+    "mcp__gmail__list_filters",
+    "mcp__gmail__mark_message_spam",
+    "mcp__gmail__mark_thread_spam",
+    "mcp__gmail__unmark_message_spam",
+    "mcp__gmail__unmark_thread_spam",
+    "mcp__gmail__delete_draft",
+    "mcp__gmail__delete_label",
+    "mcp__gmail__download_gmail_attachment"
+  ],
+  "verify": "In Claude Code run /mcp and complete the sign-in for the gmail server, then ask: how many unread threads did I receive yesterday (read only).",
+  "read_only": true,
+  "status": "documented"
+}

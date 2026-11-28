@@ -48,7 +48,7 @@ Only the first blocked host shows: once it is allowed, a command may need more. 
 ## What follows for the kit
 
 - Jobs cannot see user-scope servers (F1), so the adapters add servers to the vault's `.mcp.json` (`--scope project`). A job does not load that file: when a tool is connected, the installer copies the server's entry into the job's own `mcp.json`, and the runner passes it with `--strict-mcp-config` (F1c), so a later change to the vault's entry is never started.
-- claude.ai connectors, Gmail included, cannot be used by local jobs (F2). Scheduled use of a connector needs a cloud routine on claude.ai.
+- claude.ai connectors (a Gmail connector on claude.ai included) cannot be used by local jobs (F2); the kit's Gmail adapter (`email`) is a server in the vault's `.mcp.json`, which they can use. Scheduled use of a connector needs a cloud routine on claude.ai.
 - Interactive approvals (F4) and skills (F6) cannot widen a job.
 - A prefix rule does not cover a redirection (F5); the sandbox stays the boundary for what an allowed command does.
 - To show a blocked host to the user, or the guard's refusals, the runner reads the tool results of `stream-json` (F8, F8b, F10).
