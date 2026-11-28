@@ -8,7 +8,7 @@ Read `.claude/skills/weekly-digest/SKILL.md` (skills are not auto-loaded in an u
 - Shell permissions may only match single, simple commands: run ONE command per call, with no loops, no `&&`, `;`, `$(...)` or redirections.
 - Data rules (critical):
   - List commands return a default page size (30 for GitHub CLI `gh pr list`): ALWAYS pass an explicit limit of at least 100, for open and merged PRs alike.
-  - `gh pr list` is all GitHub needs: call it directly, never `gh auth status` or another command to check the sign-in (an error from `gh pr list` says it). If a result has exactly as many items as the limit, split the window (per day, per repository) until every query returns fewer.
+  - `gh pr list` is all GitHub needs: run `gh pr list -R <owner>/<repo>` for each repository, never `gh search`, `gh api` or `gh auth status` (an error from `gh pr list` says when the sign-in is missing). If a result has exactly as many items as the limit, split the window (per day, per repository) until every query returns fewer.
   - Trackers return at most 100 items per page: paginate until there is no next page, or write "at least N (truncated)". Never report a count, ratio or trend taken from a truncated page.
   - Read the previous `????-??-??-delivery.md` in `journal/reports/` before querying, for trends and to avoid repeating findings.
   - A source that fails is "not verified", never zero: record the exact error in the folded Sources annex and continue.

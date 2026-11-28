@@ -473,8 +473,8 @@ def job_rules(repo, answers, job):
 SANDBOX_DENY_READ = ['~/.ssh', '~/.aws', '~/.gnupg', '~/.kube', '~/.docker', '~/.claude', '~/.netrc', '~/.npmrc', '~/.git-credentials',
                      '~/.config/gcloud']  # not ~/.config/gh: gh reads its sign-in there
 SANDBOX_DENY_WRITE = list(PROTECTED_DIRS) + list(PROTECTED_FILES_CASED)  # the guard's list: one source for both
-VAULT_DENY_READ = ['.mcp.json', '.claude/settings.json', '.claude/settings.local.json', '.env', '.env.local', '.env.production', '.envrc', '.git',
-                   '.obsidian']  # plugin settings may hold a token
+VAULT_DENY_READ = ['**/.mcp.json', '**/.claude/settings*.json', '**/.claude/*.local.*', '**/.env*', '**/.git', '**/.obsidian', '**/*credentials*',
+                   '**/id_rsa*', '**/id_ed25519*', '**/.netrc', '**/.npmrc', '**/.git-credentials']  # at any depth (F13); .obsidian: plugin tokens
 
 
 def sandbox_settings(vault, network, writable, weaker):
