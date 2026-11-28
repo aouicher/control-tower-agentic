@@ -30,7 +30,7 @@ def section(text, title):
 class MatchToolsTests(unittest.TestCase):
     def test_the_names_the_user_gave(self):
         out = toolnames.match_tools('Jira and Amplitude', ['marketing'])
-        self.assertEqual(out['tools'], {'analytics': 'amplitude', 'crm': 'none', 'tracker': 'jira', 'calendar': 'none'},
+        self.assertEqual(out['tools'], {'analytics': 'amplitude', 'crm': 'none', 'tracker': 'jira', 'calendar': 'none', 'email': 'none'},
                          'every capability the user did not name is none, a single-tool one included')
         self.assertEqual((out['conflicts'], out['unknown']), ({}, []))
         out = toolnames.match_tools('jira, linear', ['marketing'])
@@ -41,6 +41,7 @@ class MatchToolsTests(unittest.TestCase):
         self.assertEqual(toolnames.match_tools('Jira; Notion', ['product'])['unknown'], ['Notion'])
         self.assertEqual(toolnames.match_tools('Jira, and Notion or Slack', ['product'])['unknown'], ['Notion', 'Slack'])
         self.assertEqual(toolnames.match_tools('JIRA', ['product'])['tools']['tracker'], 'jira')
+        self.assertEqual(toolnames.match_tools('Jira, Gmail', ['developer'])['tools']['email'], 'gmail')
         self.assertEqual(toolnames.match_tools('Jira, Log AWS', ['engineering'])['tools']['logs'], 'cloudwatch')
         out = toolnames.match_tools('GitHub Issues and GitHub', ['engineering'])
         self.assertEqual((out['tools']['tracker'], out['tools']['code']), ('github-issues', 'github'), 'the longest name wins its words')
@@ -49,10 +50,10 @@ class MatchToolsTests(unittest.TestCase):
 
     def test_capabilities_outside_the_chosen_packs_never_come_back(self):
         out = toolnames.match_tools('GitHub, Sentry, HubSpot', ['marketing'])
-        self.assertEqual(set(out['tools']), {'analytics', 'crm', 'tracker', 'calendar'})
+        self.assertEqual(set(out['tools']), {'analytics', 'crm', 'tracker', 'calendar', 'email'})
         self.assertEqual(out['tools']['crm'], 'hubspot')
         self.assertEqual(out['unknown'], ['GitHub', 'Sentry'], 'a tool none of the chosen profiles uses is offered as a new connection')
-        self.assertEqual(set(toolnames.known_tools(['developer'])), {'code', 'tracker', 'errors', 'calendar'})
+        self.assertEqual(set(toolnames.known_tools(['developer'])), {'code', 'tracker', 'errors', 'calendar', 'email'})
 
     def test_a_tool_said_not_to_be_used_is_left_out(self):
         out = toolnames.match_tools("Linear, not Jira; we don't use GitHub", ['engineering'])

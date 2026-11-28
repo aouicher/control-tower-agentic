@@ -12,7 +12,7 @@
   "routines": ["daily-note", "weekly-review", "morning-brief"],
   "capabilities": {
     "required": [],
-    "optional": ["analytics", "crm", "tracker", "calendar"]
+    "optional": ["analytics", "crm", "tracker", "calendar", "email"]
   },
   "questions": [
     {"id": "analytics_tool", "ask": "Which web or product analytics tool do you use?", "capability": "analytics",
@@ -22,6 +22,8 @@
     {"id": "tracker_tool", "ask": "Which tool tracks your team's tasks?", "capability": "tracker",
      "choices": ["jira", "linear", "github-issues", "asana", "none"]},
     {"id": "calendar_tool", "ask": "Which calendar do you use?", "capability": "calendar",
-     "choices": ["google-calendar", "none"]}
+     "choices": ["google-calendar", "none"]},
+    {"id": "email_tool", "ask": "Which email do you use?", "capability": "email",
+     "choices": ["gmail", "none"]}
   ]
 }

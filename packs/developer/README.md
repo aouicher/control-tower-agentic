@@ -21,7 +21,7 @@ Vocabulary: team, epic, blocker, teammate.
 ## Capabilities
 
 - Required: `code` (pull requests).
-- Optional: `tracker` (tickets), `errors` (error tracking), `calendar`.
+- Optional: `tracker` (tickets), `errors` (error tracking), `calendar`, `email` (for your own reports).
 
 Jobs are read-only on every external system and write only inside the vault.
 

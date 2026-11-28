@@ -20,7 +20,7 @@ Vocabulary: a team is shown as {{ct.a_team}}, a workstream as {{ct.a_workstream}
 | Dashboard | `delivery.base`: delivery reports over time |
 | Routines | `daily-note`, `weekly-review`, `morning-brief`, `overnight-health` (only reports which services the `service-health` job did not cover today): prompts for claude.ai cloud routines |
 
-Capabilities: `calendar` is required. `tracker`, `code`, `errors`, `quality` and `logs` are optional; a job whose capability is missing is simply not installed.
+Capabilities: `calendar` is required. `tracker`, `code`, `errors`, `quality`, `logs` and `email` (for your own reports) are optional; a job whose capability is missing is simply not installed.
 
 ## Rules the pack adds
 

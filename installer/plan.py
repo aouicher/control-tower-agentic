@@ -433,11 +433,12 @@ ACTION_WORDS = {'send', 'post', 'create', 'update', 'delete', 'remove', 'write',
                 'add', 'set', 'manage', 'move', 'archive', 'respond', 'approve', 'submit', 'call', 'invoke', 'insert', 'upsert',
                 'put', 'patch', 'save', 'cancel', 'drop', 'navigate', 'click', 'fill', 'draft', 'destructive', 'sql', 'evaluate', 'type',
                 'press', 'kill', 'terminate', 'stop', 'start', 'restart', 'push', 'commit', 'import', 'apply', 'grant', 'revoke',
-                'reset', 'purge', 'enable', 'disable', 'rename', 'replace'}
+                'reset', 'purge', 'enable', 'disable', 'rename', 'replace',
+                'forward', 'trash', 'untrash', 'label', 'unlabel', 'mark', 'unmark', 'spam', 'modify', 'unsubscribe', 'mute'}
 # not 'execute' or 'run': read queries use them (execute_log_insights_query); a tool named run_query is an accepted risk.
 # These are also nouns: after a read verb they name what is read (get_commit, list_sql_warehouses, getJiraIssueType...),
 # anywhere else they act (execute_sql, git_commit, pod_start, browser_type).
-NOUN_ACTIONS = {'commit', 'start', 'draft', 'sql', 'type'}
+NOUN_ACTIONS = {'commit', 'start', 'draft', 'sql', 'type', 'label', 'spam'}
 # A list of action words is never complete: only a tool whose name starts with one of these is offered as recommended.
 READ_VERBS = {'get', 'list', 'search', 'describe', 'read', 'fetch', 'query', 'find', 'view', 'show', 'lookup', 'count', 'analyze'}
 
