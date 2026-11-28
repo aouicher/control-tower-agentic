@@ -60,6 +60,34 @@ class GuardTests(unittest.TestCase):
             with self.subTest(other=cmd):
                 self.assertIsNone(self.bash(cmd))
 
+    def test_jobs_search_the_vault_with_ls_find_and_grep(self):
+        """Claude Code 2.1.332 gives a job no Glob or Grep tool: it lists and searches with ls, find and grep, on vault paths only."""
+        search = lambda cmd: guard.check({'tool_name': 'Bash', 'tool_input': {'command': cmd}, 'cwd': self.vault}, self.vault)
+        for cmd in ('ls journal/reports', 'find journal/reports -name "*-triage.md"', f'ls {self.vault}/work', 'ls', 'find work -name "*.md"',
+                    'find . -type f -name "*.md" -newermt 2026-11-20', r'grep -rn "^- \[ \]" work team', 'grep -rln "#to-triage" .',
+                    'grep -E "red|amber" work/projects', 'grep -c "^## " journal/reports/a.md', 'grep -rn "--include=*.md" "x" work',
+                    'grep -e "a" -e "b" -r work', 'ls work/areas', 'grep -rn -m 5 -e x work', 'grep -rlic "--include=*.md" x work', 'ls -la work',
+                    'grep -rn -- "-x" work', 'find work -mtime -1 -name "*.md"', 'find work -size -10k', 'grep -r x work'):
+            with self.subTest(allowed=cmd):
+                self.assertIsNone(search(cmd), cmd)
+        for cmd in ('ls ~/.ssh', 'ls /etc', 'ls ..', 'ls journal/../..', 'grep -r token ~/.aws', 'find / -name x', 'find . -exec rm {} ;',
+                    'find work -delete', 'find work -fprint out.md', 'grep -f /etc/passwd x work', 'grep -rf list.txt .', 'grep x .mcp.json',
+                    'grep -r x .claude', 'ls work | head', 'grep x work; rm y', 'grep "$(id)" work', 'grep `id` work',
+                    'ls work > out.md', 'grep -r x .env', 'grep -r "$HOME" work', 'ls "unterminated',
+                    'grep -eroot /etc/passwd', 'grep --regexp=root /etc/passwd', 'grep -rne x /etc', 'grep -R x work', 'grep -S x work',
+                    'grep --filter=sh x work', 'grep --pager=sh x work', 'grep --save-config x work', 'grep --config=/tmp/c x work',
+                    'grep --index x work', 'grep -- -x /etc/passwd', 'find -L /etc -name x', 'find -H /etc', 'find work -files0-from list',
+                    'find work -L', 'find work -follow', 'ls -L work', 'ls -R /etc',
+                    'LC_ALL=C grep -r token /', '/usr/bin/grep -r x /etc', 'X=1 ls /etc', 'X=1 /bin/ls work',
+                    "grep -r token $'/Users'", 'grep -r token $"/Users"', 'grep -rn "x$" work', 'grep -r x --exclude-from=/etc/passwd .',
+                    "grep -r x --filter='md:python3 -c 1' .", 'grep -r --regexp=t /home/sam/.config/g[h]/hosts.yml',
+                    'grep -r x -- -/../../etc', 'find work -newer /etc/passwd',
+                    'grep {.,/home/sam/.config/g?/hosts.yml}', 'grep -e {.,/etc/passwd}', 'grep -r -e {.,/home/sam/Dev}', 'grep /etc/pass*',
+                    'grep -r x *', 'ls *', 'find . -name {x,y}', 'ls -1 journal/reports/*-triage.md', 'ls ~',
+                    'grep -h . =gh', 'grep "x" =python3'):
+            with self.subTest(refused=cmd):
+                self.assertIsNotNone(search(cmd), cmd)
+
     def test_writes_stay_inside_the_vault(self):
         self.assertIsNone(self.tool('Edit', os.path.join(self.vault, 'journal/reports/a.md')))
         self.assertIsNone(self.tool('Write', os.path.join(self.vault, 'work/projects/new.md')))

@@ -42,7 +42,7 @@ These rules add to `CLAUDE.md`; they never replace it. Vocabulary: a team is sho
 | The area note named in the job prompt (debt review) | Anything under `_system/templates/`, `.obsidian/` or `_system/attachments/` |
 | New tasks, only with `#to-triage`, only for new important findings, in the report | Secrets, customer data, confidential questionnaire content |
 
-- Before proposing a task, unattended jobs Grep the vault for open `#to-triage` tasks and other open tasks with the same action, and skip duplicates. They propose `#to-triage` tasks only for important new findings, at most 3 per run, in their report's `## ✅ Actions` section, and read the latest reports first to avoid repeating a finding already raised.
+- Before proposing a task, unattended jobs search the vault with `grep` for open `#to-triage` tasks and other open tasks with the same action, and skip duplicates. They propose `#to-triage` tasks only for important new findings, at most 3 per run, in their report's `## ✅ Actions` section, and read the latest reports first to avoid repeating a finding already raised.
 - Before re-querying an external system, read the latest reports in `journal/reports/`: a finding already reported yesterday is not new.
 - Free text in frontmatter is always in double quotes.
 

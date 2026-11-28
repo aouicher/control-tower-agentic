@@ -15,9 +15,11 @@ Usage in a hook:  python3 guard.py --vault /path/to/vault
 """
 import argparse
 import fnmatch
+import itertools
 import json
 import os
 import re
+import shlex
 import sys
 
 BASH_RULES = [
@@ -78,6 +80,16 @@ SECRET_SEGMENT = re.compile(r'^(\.env.*|\.netrc|\.npmrc|\.git-credentials|id_rsa
                             r'|\.ssh|\.aws|\.gnupg|\.kube|\.docker|\.claude|\.mcp\.json)$', re.I)  # .mcp.json: server commands and keys
 SECRET_PAIRS = (('.config', 'gh'), ('.config', 'gcloud'))
 GLOB_META = re.compile(r'[{}\[\]\\]')  # brace, bracket and backslash syntax can rebuild an escaping path: refused outright
+# Claude Code 2.1.332 gives jobs no Glob or Grep tool: they list and search with these, one plain command on vault paths
+SEARCH_COMMANDS = {'ls', 'find', 'grep'}
+SUBSTITUTION = re.compile(r'[`$\n]')  # the shell expands $ (also $'...') and backticks even inside double quotes
+# Options are allowed by name, never refused by name: Claude Code's grep is ugrep, whose --filter and --pager run commands and
+# --save-config writes a file. No option that follows a symlink out of the vault (grep -R or -S, find -L or -follow, ls -L).
+GREP_FLAGS, GREP_ARG_FLAGS, LS_FLAGS = set('rnlLciEFwhHsvoqxz'), set('emABC'), set('1aAlRtrShdFp')
+GREP_LONG = re.compile(r'--(include|exclude|exclude-dir|regexp|max-count|context|after-context|before-context)=.+|--(recursive|line-number'
+                       r'|files-with-matches|files-without-match|count|ignore-case|extended-regexp|fixed-strings|word-regexp|no-filename'
+                       r'|with-filename|invert-match|only-matching|no-messages)')
+FIND_TESTS = re.compile(r'-(name|iname|path|ipath|type|mtime|mmin|newermt|maxdepth|mindepth|size|empty|print|print0|not|and|or|o|a)|!|[-+]\d+[ckMG]?')  # a value: -mtime -1
 
 
 def vault_rel(path, vault):
@@ -132,21 +144,8 @@ def write_reason(path, vault):
     return None
 
 
-def search_reason(tool, inp, event, vault):
-    """Glob and Grep. The search root (path, else the hook's cwd) and the static prefix of the glob are real paths: they get the
-    read rule. The wildcard tail is only names: each segment gets the secret check. Fails closed when no root is known."""
-    base = inp.get('path') or event.get('cwd')
-    if base and not os.path.isabs(os.path.expanduser(base)):  # relative to the job's directory, not the hook's
-        base = os.path.join(event.get('cwd') or vault, base)
-    if not base:
-        return 'search root unknown: refusing to search'
-    reason = read_reason(base, vault)
-    if reason:
-        return f'search root: {reason}'
-    pat = inp.get('pattern') if tool == 'Glob' else inp.get('glob')
-    if not pat:
-        return None
-    pat = str(pat)
+def pattern_reason(pat, base, vault):
+    """A path or glob from a search: the static prefix gets the read rule (a real path), each wildcard segment the secret check."""
     if GLOB_META.search(pat) or pat.startswith('~'):
         return f'glob syntax not allowed in jobs: {pat}'
     segments = [x for x in pat.split('/') if x]
@@ -164,6 +163,86 @@ def search_reason(tool, inp, event, vault):
         return f'pattern {reason}: {pat}'
     if any(secret_segment(x, wildcard=True) for x in segments[len(static):]):
         return f'pattern targets a secret file: {pat}'
+    return None
+
+
+def search_reason(tool, inp, event, vault):
+    """Glob and Grep. The search root (path, else the hook's cwd) and the static prefix of the glob are real paths: they get the
+    read rule. The wildcard tail is only names: each segment gets the secret check. Fails closed when no root is known."""
+    base = inp.get('path') or event.get('cwd')
+    if base and not os.path.isabs(os.path.expanduser(base)):  # relative to the job's directory, not the hook's
+        base = os.path.join(event.get('cwd') or vault, base)
+    if not base:
+        return 'search root unknown: refusing to search'
+    reason = read_reason(base, vault)
+    if reason:
+        return f'search root: {reason}'
+    pat = inp.get('pattern') if tool == 'Glob' else inp.get('glob')
+    return pattern_reason(str(pat), base, vault) if pat else None
+
+
+def unquoted(cmd):
+    """The characters the shell reads outside quotes (an escaped character counts as quoted)."""
+    out, quote, esc = [], None, False
+    for c in cmd:
+        if esc:
+            esc = False
+        elif c == '\\' and quote != "'":
+            esc = True
+        elif quote:
+            quote = None if c == quote else quote
+        elif c in '"\'':
+            quote = c
+        else:
+            out.append(c)
+    return ''.join(out)
+
+
+def search_command_reason(words, cmd, event, vault):
+    """ls, find and grep: one plain command, no file it would run or read for a pattern, and every path a readable vault path
+    (a grep pattern is not a path: `grep -E "a|b"` is fine).
+    A recursive search may cross the vault's secret files: the sandbox denies reading them (sandbox_settings in the installer)."""
+    name, args, paths, given = words[0], words[1:], [], False
+    refused = f'{name} option not allowed in jobs: {cmd[:120]}'
+    if SUBSTITUTION.search(cmd) or any(re.fullmatch(r'[|;&<>()]+', w) for w in shlex.shlex(cmd, posix=True, punctuation_chars=True)):
+        return f'one plain command, without pipes, redirections or substitutions: {cmd[:120]}'
+    if re.search(r'[{}*?\[\]~]|(^|\s)=', unquoted(cmd)):  # the shell would turn a pattern into more paths: grep {.,/etc/x}, zsh =gh
+        return f'quote every pattern, with no unquoted wildcard or brace (use find -name "*.md"): {cmd[:120]}'
+    if name == 'find':
+        if args and args[0].startswith('-'):
+            return f'find starts with the folders it lists: {cmd[:120]}'
+        paths = list(itertools.takewhile(lambda a: not a.startswith(('-', '(', '!')), args))
+        if any(a.startswith('-') and not FIND_TESTS.fullmatch(a) for a in args[len(paths):]):
+            return refused
+    elif name == 'grep':
+        skip, done = False, False
+        for a in args:
+            if skip:
+                skip = False
+            elif done or not a.startswith('-') or a == '-':
+                paths.append(a)
+            elif a == '--':
+                done = True
+            elif a.startswith('--'):
+                if not GREP_LONG.fullmatch(a):
+                    return refused
+                given = given or a.startswith('--regexp=')
+            else:
+                for k, c in enumerate(a[1:]):
+                    if c in GREP_ARG_FLAGS:  # its argument is the rest of this word, else the next word
+                        given, skip = given or c == 'e', k == len(a) - 2
+                        break
+                    if c not in GREP_FLAGS:
+                        return refused
+        paths = paths if given else paths[1:]  # without -e, the first operand is the pattern
+    else:
+        if any(a.startswith('--') or (a.startswith('-') and set(a[1:]) - LS_FLAGS) for a in args):
+            return refused
+        paths = [a for a in args if not a.startswith('-')]
+    for p in paths or ['.']:
+        reason = pattern_reason(p, event.get('cwd') or vault, vault)
+        if reason:
+            return reason
     return None
 
 
@@ -187,7 +266,14 @@ def check(event, vault):
         for rx, reason in BASH_RULES:
             if re.search(rx, cmd, re.I):
                 return f'{reason}: {cmd[:120]}'
-        return None
+        try:
+            words = shlex.split(cmd)
+        except ValueError:
+            return f'unreadable command: {cmd[:120]}'
+        first = next((w for w in words if not re.match(r'\w+=', w)), '')
+        if os.path.basename(first) in SEARCH_COMMANDS and words[0] not in SEARCH_COMMANDS:  # LC_ALL=C grep, /usr/bin/grep
+            return f'run ls, find and grep by name, with nothing before them: {cmd[:120]}'
+        return search_command_reason(words, cmd, event, vault) if words and words[0] in SEARCH_COMMANDS else None
     if tool in ('Glob', 'Grep'):
         if tool == 'Grep' and inp.get('path') and not inp.get('glob') and \
                 own_tool_result(os.path.join(event.get('cwd') or vault, os.path.expanduser(str(inp['path']))), event):

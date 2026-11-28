@@ -77,12 +77,13 @@ class PolicyTests(unittest.TestCase):
             self.assertNotIn('Skill', settings(a)['permissions']['allow'])
 
     def test_no_job_gets_a_command_rule_by_default(self):
-        self.assertFalse([r for r in install.BASE_ALLOW if r.startswith('Bash')])
+        search = {'Bash(ls:*)', 'Bash(find:*)', 'Bash(grep:*)'}  # every job's, limited by the guard to readable vault paths
+        self.assertEqual({r for r in install.BASE_ALLOW if r.startswith('Bash')}, search)
         with tempfile.TemporaryDirectory() as tmp:
             a = answers(tmp, ['acme-private'], [pack_with_rules(tmp, ['mcp__acme__get_issues'])])
             install.install(a, log=lambda *x: None)
-            self.assertEqual([r for r in settings(a)['permissions']['allow'] if r.startswith('Bash')], [],
-                             'a job whose pack and adapters declare no command gets no Bash rule')
+            self.assertEqual({r for r in settings(a)['permissions']['allow'] if r.startswith('Bash')}, search,
+                             'a job whose pack and adapters declare no command gets only the search rules')
 
     def test_every_public_rule_passes(self):
         import glob
@@ -228,11 +229,11 @@ class StrictModeTests(unittest.TestCase):
             self.assertIn('Bash(gh pr list:*)', st['permissions']['allow'])
             self.assertTrue(st['sandbox']['enabled'])
 
-    def test_a_job_without_a_command_has_no_sandbox(self):
+    def test_a_job_without_a_command_searches_in_a_sandbox_with_no_network(self):
         with tempfile.TemporaryDirectory() as tmp:
             a = answers(tmp, ['acme-private'], [pack_with_rules(tmp, ['mcp__acme__get_issues'])])
             install.install(a, log=lambda *x: None)
-            self.assertNotIn('sandbox', settings(a))
+            self.assertEqual(settings(a)['sandbox']['network']['allowedDomains'], [])
 
     def test_public_jobs_github_sandboxed_amplitude_not(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -242,7 +243,7 @@ class StrictModeTests(unittest.TestCase):
             self.assertEqual((box['failIfUnavailable'], box['allowUnsandboxedCommands']), (True, False))
             self.assertEqual(box['network']['allowedDomains'], ['api.github.com'])
             self.assertTrue(box['enableWeakerNetworkIsolation'])
-            self.assertNotIn('sandbox', settings(a, 'weekly-metrics'), 'an Amplitude-only job runs no command')
+            self.assertEqual(settings(a, 'weekly-metrics')['sandbox']['network']['allowedDomains'], [], 'an Amplitude-only job reaches no host')
 
     def test_the_old_strict_answer_still_installs_and_is_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -251,7 +252,7 @@ class StrictModeTests(unittest.TestCase):
                 report = install.install(dict(a, strict=value), dry_run=True, log=lambda *x: None)
                 self.assertTrue(any('"strict"' in w for w in report['warnings']), report['warnings'])
             install.install(dict(a, strict=True), log=lambda *x: None)
-            self.assertNotIn('sandbox', settings(a), 'strict no longer adds a sandbox to a job that runs no command')
+            self.assertEqual(settings(a)['sandbox']['network']['allowedDomains'], [], 'strict adds nothing')
             saved = json.load(open(os.path.join(a['vault_path'], '.control-tower', 'answers.json')))
             self.assertNotIn('strict', saved, 'dropped once, so the notice does not come back at every change')
 
@@ -272,6 +273,19 @@ class CommandHostsTests(unittest.TestCase):
             self.assertTrue(box['failIfUnavailable'])
             self.assertEqual(box['network']['allowedDomains'], ['acme.atlassian.net', 'api.atlassian.com'])
             self.assertNotIn('enableWeakerNetworkIsolation', box, 'from the table: gh only')
+
+    def test_every_job_may_search_the_vault_inside_the_sandbox(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = answers(tmp, ['acme-private'], [pack_with_rules(tmp, [])])
+            install.install(a, log=lambda *x: None)
+            st = settings(a)
+            self.assertLessEqual({'Bash(ls:*)', 'Bash(find:*)', 'Bash(grep:*)'}, set(st['permissions']['allow']), 'no Glob or Grep tool any more')
+            deny = st['sandbox']['filesystem']['denyRead']  # a recursive grep over the vault never reads these
+            for rel in ('.mcp.json', '.claude/settings.json', '.claude/settings.local.json', '.env', '.git', '.obsidian'):
+                self.assertIn('/' + os.path.join(a['vault_path'], rel), deny)
+            for grant in ('Bash(grep:*)', 'Bash(ls:*)', 'Bash(find:*)'):  # the installer adds them for the guard to check, nobody grants them
+                with self.subTest(grant), self.assertRaises(install.InstallError):
+                    install.install(dict(a, job_permissions={'acme-brief': [grant]}), dry_run=True, log=lambda *x: None)
 
     def test_a_granted_slackcli_may_write_its_log_folder(self):
         with tempfile.TemporaryDirectory() as tmp:

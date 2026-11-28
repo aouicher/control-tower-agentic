@@ -47,7 +47,8 @@ from plan import (ID_RE, MY_PACK, MY_REPORTS, REPO, TOOLS_KEY_ANYWHERE, CorePoli
 
 VERSION = '0.1.0'
 CAPABILITIES = ['calendar', 'tracker', 'code', 'errors', 'quality', 'logs', 'analytics', 'crm']
-BASE_ALLOW = ['Read', 'Grep', 'Glob']  # no command: dates come in the prompt's Run context, files are found with Glob
+BASE_ALLOW = ['Read', 'Grep', 'Glob', 'Bash(ls:*)', 'Bash(find:*)', 'Bash(grep:*)']  # Claude Code 2.1.332 has no Glob or Grep tool: jobs
+# list and search the vault with ls, find and grep, which the guard limits to readable vault paths (dates: the Run context)
 BASE_DENY = ['Agent', 'Skill']  # no sub-agent, and no skill that could bring its own tools: jobs read skill files with Read
 PROTECTED_DIRS, PROTECTED_FILES_CASED = guard_rules.PROTECTED, guard_rules.PROTECTED_FILES_CASED  # one source: scheduler/guard.py
 GUARD_MATCHER = 'Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob'
@@ -469,12 +470,16 @@ def job_rules(repo, answers, job):
 # Claude Code's sandbox around every shell command of a job that may run one (any Bash rule): writes only in the vault minus
 # its protected folders, no read of the secret folders, network only to the declared hosts. A job that runs no command gets none. Absolute paths are written `//abs` (Claude Code's absolute form;
 # a plain `//` is the same folder for the operating system anyway).
-SANDBOX_DENY_READ = ['~/.ssh', '~/.aws', '~/.gnupg', '~/.kube', '~/.docker', '~/.claude']
+SANDBOX_DENY_READ = ['~/.ssh', '~/.aws', '~/.gnupg', '~/.kube', '~/.docker', '~/.claude', '~/.netrc', '~/.npmrc', '~/.git-credentials',
+                     '~/.config/gcloud']  # not ~/.config/gh: gh reads its sign-in there
 SANDBOX_DENY_WRITE = list(PROTECTED_DIRS) + list(PROTECTED_FILES_CASED)  # the guard's list: one source for both
+VAULT_DENY_READ = ['.mcp.json', '.claude/settings.json', '.claude/settings.local.json', '.env', '.env.local', '.env.production', '.envrc', '.git',
+                   '.obsidian']  # plugin settings may hold a token
 
 
 def sandbox_settings(vault, network, writable, weaker):
-    fs = {'denyRead': list(SANDBOX_DENY_READ), 'denyWrite': ['/' + os.path.join(vault, p) for p in SANDBOX_DENY_WRITE]}
+    fs = {'denyRead': list(SANDBOX_DENY_READ) + ['/' + os.path.join(vault, p) for p in VAULT_DENY_READ],  # a recursive grep never reads them
+          'denyWrite': ['/' + os.path.join(vault, p) for p in SANDBOX_DENY_WRITE]}
     if writable:
         fs['allowWrite'] = sorted(set(writable))
     box = {'enabled': True, 'failIfUnavailable': True, 'allowUnsandboxedCommands': False, 'filesystem': fs,
