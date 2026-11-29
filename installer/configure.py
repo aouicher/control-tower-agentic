@@ -35,7 +35,7 @@ import install  # noqa: E402
 import scheduling  # noqa: E402
 import translate  # noqa: E402
 import update  # noqa: E402
-from plan import (ID_RE, MAX_SUBCOMMANDS, MCP_TOOL, READ_VERBS, SUBCOMMAND, bash_parts, claude_bin, command_needs, command_problem, connection_problem, connector_server, CONNECTORS_PROBE,  # noqa: E402
+from plan import (ID_RE, REPO, MAX_SUBCOMMANDS, MCP_TOOL, READ_VERBS, SUBCOMMAND, bash_parts, claude_bin, command_needs, command_problem, connection_problem, connector_deny, connector_server, CONNECTORS_PROBE,  # noqa: E402
                   describe_rules, expand, fingerprint, jload, known_commands, mcp_server, my_report_name, name_words, needs_host, permission_problem,
                   guard_rules, recorded_servers, skill_problem, connection_key, connection_of, tool_connection, valid_host, vault_servers)
 
@@ -697,12 +697,18 @@ def probe_result(init):
             'connectors': sum(1 for s in init.get('mcp_servers') or [] if connector(s.get('name')))}
 
 
-def probe_run(claude, vault, prompt, servers, strict, turns=1):
-    """One run in the vault the way a job runs, nothing allowed: (its init message, its stream-json messages, None) or an error."""
+PROBE_DENY = ['Read', 'Grep', 'Glob', 'Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch', 'Agent', 'Skill']  # a probe reads no file, runs nothing
+
+
+def probe_run(claude, vault, prompt, servers, strict, turns=1, allow=()):
+    """One run in the vault the way a job runs, only `allow` allowed: (its init message, its stream-json messages, None) or an error."""
+    risky = guard_rules.risky_settings(os.path.join(expand(vault), '.claude', 'settings.json'))
+    if risky:  # project settings load into the probe as into every job: the runner refuses them, so does the probe
+        return None, [], f"the vault's .claude/settings.json sets {', '.join(risky)}, which would widen the probe: check my setup says what to do"
     with tempfile.TemporaryDirectory() as tmp:
         settings, config = os.path.join(tmp, 'settings.json'), os.path.join(tmp, 'mcp.json')
         with open(settings, 'w') as fh:
-            json.dump({'permissions': {'allow': []}}, fh)
+            json.dump({'permissions': {'allow': list(allow), 'deny': PROBE_DENY}}, fh)
         with open(config, 'w') as fh:  # only the servers named, as a job loads them: never the rest of .mcp.json
             json.dump({'mcpServers': servers}, fh)
         try:
@@ -724,30 +730,58 @@ def probe_run(claude, vault, prompt, servers, strict, turns=1):
     return init, msgs, None if init else f'{claude} did not report what it sees: {r.stderr.strip()[-300:]}'
 
 
+def content_items(msgs, kind):
+    """The content blocks of one kind (tool_use, tool_result) in a run's messages."""
+    return [c for m in msgs if isinstance(m.get('message'), dict) for c in m['message'].get('content') or [] if isinstance(c, dict) and c.get('type') == kind]
+
+
+def verb(tool):
+    """The first word of an MCP tool's name: `list` for list_labels."""
+    return (name_words(MCP_TOOL.match(tool).group(2)) or [''])[0]
+
+
+def call_candidate(tools, deny=()):
+    """The read tool a probe calls to check that Claude Code lets a job use the connector, never one the kit denies: a `list` first."""
+    reads = sorted(t for t in tools if t not in deny and not permission_problem(t) and verb(t) in READ_VERBS)
+    return next((t for t in reads if verb(t) == 'list'), reads[0] if reads else None)
+
+
 def probe_connectors(args, data):
-    """The tools and status of the named claude.ai connectors in a job that loads them, found with ToolSearch (they load after init)."""
+    """The named claude.ai connectors as a job that loads them sees them: their tools, found with ToolSearch (they load after
+    init), then one call of a read tool with its exact allow rule, since Claude Code refuses some connectors' tools all the same."""
     local = guard_rules.connector_launch_problems(args.vault, os.path.join(ct_home(data), 'jobs'))
     if local:
         print(f'error: a run that loads claude.ai connectors could start MCP servers that are not approved ({"; ".join(local)}), so '
               'neither the probe nor such a report runs until they are removed or connected', file=sys.stderr)
         return 2
-    names = sorted(set(args.connector))
+    claude, names = claude_bin(ct_home(data)), sorted(set(args.connector))
     queries = ' '.join(f'"{connector_server(n)}"' for n in names)
-    init, msgs, why = probe_run(claude_bin(ct_home(data)), args.vault, f'For each of these words: {queries}, call the ToolSearch tool '
-                                'once with that word as the query and max_results 50. Then reply with the single word OK.', {},
-                                strict=False, turns=len(names) + 2)
+    init, msgs, why = probe_run(claude, args.vault, f'For each of these words: {queries}, call the ToolSearch tool once with that word '
+                                'as the query and max_results 50. Then reply with the single word OK.', {}, strict=False, turns=len(names) + 2)
     if why:
         print(f'error: {why}', file=sys.stderr)
         return 1
-    found = set(init.get('tools') or []) | {str(ref.get('tool_name')) for m in msgs if isinstance(m.get('message'), dict)
-                                            for c in m['message'].get('content') or [] if isinstance(c, dict) and c.get('type') == 'tool_result'
+    found = set(init.get('tools') or []) | {str(ref.get('tool_name')) for c in content_items(msgs, 'tool_result')
                                             for ref in (c.get('content') if isinstance(c.get('content'), list) else [])
                                             if isinstance(ref, dict) and ref.get('type') == 'tool_reference'}
     status = {str(s.get('name')): str(s.get('status')) for s in init.get('mcp_servers') or [] if isinstance(s, dict)}
-    path, out = os.path.join(ct_home(data), CONNECTORS_PROBE), {}
-    for n in names:
-        tools = sorted(t for t in found if mcp_server(t) == connector_server(n))
-        out[n] = {'status': 'connected' if tools else status.get(f'claude.ai {n}', 'not seen'), 'tools': tools}  # they load after init
+    out = {n: {'tools': sorted(t for t in found if mcp_server(t) == connector_server(n))} for n in names}
+    calls = {n: call_candidate(out[n]['tools'], connector_deny(REPO, {'connector': n})) for n in names}
+    msgs, result = [], None
+    if any(calls.values()):
+        _, msgs, _ = probe_run(claude, args.vault, 'Call each of these tools once, with the fewest arguments it accepts (a short query '
+                                 'such as "test" where one is required): ' + ', '.join(t for t in calls.values() if t)
+                                 + '. Then reply with the single word DONE.', {}, strict=False, turns=2 * len(names) + 2,
+                                 allow=[t for t in calls.values() if t])
+        result = next((m for m in msgs if m.get('type') == 'result'), None)
+    denied = {d.get('tool_use_id') for d in (result or {}).get('permission_denials') or [] if isinstance(d, dict)}
+    ran = {c.get('tool_use_id') for c in content_items(msgs, 'tool_result') if not c.get('is_error')} if result else set()
+    for n in names:  # connected only on proof: a result of its read tool's own call, with its rule
+        tool, ids = calls[n], {c.get('id') for c in content_items(msgs, 'tool_use') if c.get('name') == calls[n]}
+        out[n]['status'] = (status.get(f'claude.ai {n}', 'not seen') if not out[n]['tools'] else 'read tools not found' if not tool
+                            else 'refused by Claude Code' if ids & denied else 'connected' if ids & ran else 'call not checked')
+        out[n]['checked'] = tool
+    path = os.path.join(ct_home(data), CONNECTORS_PROBE)
     merged = {**jload(path, {}), **out}  # read before the file is opened for writing
     with open(path, 'w', encoding='utf-8') as fh:
         json.dump(merged, fh, indent=2)
@@ -803,13 +837,16 @@ def probed(data, vault, server=None, connector=None):
     if connector:
         seen = jload(os.path.join(ct_home(data), CONNECTORS_PROBE), {}).get(connector) or {}
         status, name = seen.get('status'), f'the connector {connector}'
-        status = 'connected without tools' if status == 'connected' and not seen.get('tools') else status
+        status = 'connected, no call checked' if status == 'connected' and not (seen.get('tools') and seen.get('checked')) else status
     else:
         seen = jload(os.path.join(ct_home(data), 'probe.json'), {})
         status, name = {s.get('name'): s.get('status') for s in seen.get('servers', [])}.get(server), server
     again = shlex.join(['python3', os.path.abspath(__file__), 'probe', '--vault', vault] + (['--connector', connector] if connector else ['--server', server]))
     if status == 'connected':
         return seen, None
+    if status == 'refused by Claude Code':
+        return seen, (f'Claude Code refuses {seen.get("checked")} in a report on this computer even with its rule: {name} can serve only '
+                      'reports on claude.ai (add-connection --connector without --read-tools)')
     return seen, (f'the probe saw {name} as {status}: run {again} once it works' if status else f'the probe has not seen {name}: run {again} first')
 
 
@@ -838,7 +875,7 @@ def cmd_choices(args):
             never = [t for t in tools if permission_problem(t)]  # the same check as a grant: an action tool is never offered
             items, label = [t for t in tools if t not in never], ' read tools'
             # a plain read verb first: an odd name is offered, never ticked by default
-            recommended = [t for t in items if (name_words(MCP_TOOL.match(t).group(2)) or [''])[0] in READ_VERBS]
+            recommended = [t for t in items if verb(t) in READ_VERBS]
         elif args.kind == 'connections':
             items = (['my notes'] + [f'{cap}: {tool}' for cap, tool in sorted((data.get('tools') or {}).items()) if tool != 'none']
                      + sorted(data.get('connections') or {}))
