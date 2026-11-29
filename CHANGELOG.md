@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `configure.py probe --connector` says why a connector is not `connected`: a read tool whose call came back with an error is `call failed`, with the connector's answer in `why` (Google Calendar's `Insufficient scope`, for example: reconnect it on claude.ai with the access it asks for); `call not checked` now gives its cause in `why` too (the run failed or ended without a result message, reached its turns, or never called the tool). The call run may load a deferred tool with ToolSearch and has more turns for it. `choices` and the setup check show the cause.
 - Findings from a real install (Claude Code 2.1.332, engineering, product, email and Coinhouse packs), one fix and one test each (`tests/test_field_report.py`):
   - Searching the vault: the guard lets `find` compare dates with `-newer <vault file>` (the file is checked like any other path), next to `-name`, `-type`, `-mtime`, `-maxdepth`; `-exec`, `-delete` and `-fprint` stay refused, as do `ls` and `grep` outside the vault. Every job prompt says to use the Glob and Grep tools when its tool list has them, and the quoted `ls`, `find` and `grep` forms otherwise, with the `find -newer` example. weekly-digest no longer relies on Glob alone.
   - The guard also refuses a search command behind a wrapper (`env`, `nice`, `timeout`, `time`, `nohup`, `command`, `xargs`...), whose paths it could not check.

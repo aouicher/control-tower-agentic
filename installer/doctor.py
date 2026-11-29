@@ -74,14 +74,15 @@ def check_connectors(r, vault, ct_home, answers):
         name, got = e['connector'], seen.get(e['connector']) or {}
         again = f'configure.py probe --vault {vault} --connector "{name}"'
         missing = sorted(set(e['read_tools']) - set(got.get('tools') or []))
+        why = f" ({got['why']})" if got.get('why') else ''
         if not got or not got.get('checked') or got.get('status') == 'call not checked':
-            r.add('warn', f'connector {name}', f'not checked: reports may not be able to call it; run {again}')
+            r.add('warn', f'connector {name}', f'not checked{why}: reports may not be able to call it; run {again}')
         elif got.get('status') == 'refused by Claude Code':
             r.add('warn', f'connector {name}', 'Claude Code refuses its tools in reports on this computer, even with their rule: use it in '
                   f'reports on claude.ai instead, or run {again} after a Claude Code update')
         elif got.get('status') != 'connected' or missing:
-            r.add('warn', f'connector {name}', f'seen as {got.get("status")}' + (f', without {", ".join(missing)}' if missing else '')
-                  + f': reports cannot read it; connect it on claude.ai (Settings > Connectors), then run {again}')
+            r.add('warn', f'connector {name}', f'seen as {got.get("status")}{why}' + (f', without {", ".join(missing)}' if missing else '')
+                  + f': reports cannot read it; connect it on claude.ai (Settings > Connectors) or fix what it says, then run {again}')
         else:
             r.add('ok', f'connector {name}', f'reports on this computer read it with {", ".join(e["read_tools"])}')
 
