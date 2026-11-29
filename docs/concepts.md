@@ -14,7 +14,7 @@ work/risks/        risk register
 team/              teams and people
 journal/daily/     daily notes
 journal/meetings/  meeting notes, one folder per person or group
-journal/reports/   reports written by skills and jobs
+journal/reports/   reports written by skills and jobs, one folder per kind (triage/, my-<id>/...)
 library/           reference material and research
 _system/           templates, dashboards, tools, archive, attachments
 .claude/skills/    the vault's Claude Code skills

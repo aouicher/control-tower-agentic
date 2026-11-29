@@ -6,6 +6,7 @@ Nothing outside the temporary directories is touched: no real vault, no real ~/.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -340,6 +341,70 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual(again['updated'], [], 'a second update has nothing left to refresh')
             self.assertEqual(again['stashed'], ['CLAUDE.md'], 'the edited file is still reported until merged')
             self.assertIn('Kit v2 line.', open(skill, encoding='utf-8').read())
+
+    def test_update_moves_each_report_into_the_folder_of_its_kind(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = answers_for(tmp, ['developer'], scheduler='none')
+            fresh = install.install(a, log=lambda *x: None)
+            self.assertEqual((fresh['reports_moved'], fresh['reports_not_moved']), ([], []), 'a new install moves nothing')
+            top = os.path.join(a['vault_path'], 'journal', 'reports')
+
+            def note(rel, text='old'):
+                os.makedirs(os.path.dirname(os.path.join(top, rel)), exist_ok=True)
+                with open(os.path.join(top, rel), 'w', encoding='utf-8') as fh:
+                    fh.write(text)
+            for rel in ('2026-11-28-triage.md', '2026-11-23-dev-weekly-wrap.md', '2026-11-27-my-digest.md', '2026-11-26-health.md',
+                        'notes.md', 'Weekly 2026-11-28.md', '2026-11-28-_x.md', 'health-2026-11-28.md', '2026-11-28-x.txt'):
+                note(rel)
+            note('health/2026-11-26-health.md', 'already there')
+            os.makedirs(os.path.join(top, '2026-11-25-dir.md'))
+            os.symlink(os.path.join(top, 'notes.md'), os.path.join(top, '2026-11-24-link.md'))
+            dry = install.install(a, dry_run=True, update=True, log=lambda *x: None)
+            self.assertIn('journal/reports/triage/2026-11-28-triage.md', dry['reports_moved'])
+            self.assertTrue(os.path.isfile(os.path.join(top, '2026-11-28-triage.md')), 'a dry run moves nothing')
+
+            report = install.install(a, update=True, log=lambda *x: None)
+            self.assertEqual(sorted(report['reports_moved']), ['journal/reports/dev-weekly-wrap/2026-11-23-dev-weekly-wrap.md',
+                                                              'journal/reports/my-digest/2026-11-27-my-digest.md',
+                                                              'journal/reports/triage/2026-11-28-triage.md'])
+            self.assertEqual(report['reports_not_moved'], ['journal/reports/2026-11-26-health.md'], 'an existing note is never replaced')
+            self.assertEqual(open(os.path.join(top, 'health', '2026-11-26-health.md'), encoding='utf-8').read(), 'already there')
+            self.assertTrue(os.path.isfile(os.path.join(top, '2026-11-26-health.md')))
+            for rel in ('notes.md', 'Weekly 2026-11-28.md', '2026-11-28-_x.md', 'health-2026-11-28.md', '2026-11-28-x.txt'):
+                self.assertTrue(os.path.isfile(os.path.join(top, rel)), f'{rel}: not a dated report, left where it is')
+            self.assertTrue(os.path.islink(os.path.join(top, '2026-11-24-link.md')), 'a symlink is never moved')
+            self.assertTrue(os.path.isdir(os.path.join(top, '2026-11-25-dir.md')))
+            self.assertFalse(os.path.exists(os.path.join(top, 'link')))
+            self.assertEqual(open(os.path.join(top, 'triage', '2026-11-28-triage.md'), encoding='utf-8').read(), 'old')
+
+            again = install.install(a, update=True, log=lambda *x: None)
+            self.assertEqual(again['reports_moved'], [], 'a second update has nothing left to move')
+            self.assertEqual(again['reports_not_moved'], ['journal/reports/2026-11-26-health.md'])
+
+    def test_a_report_is_not_moved_into_a_symlinked_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = answers_for(tmp, ['developer'], scheduler='none')
+            install.install(a, log=lambda *x: None)
+            top = os.path.join(a['vault_path'], 'journal', 'reports')
+            os.makedirs(os.path.join(tmp, 'elsewhere'))
+            os.symlink(os.path.join(tmp, 'elsewhere'), os.path.join(top, 'triage'))
+            open(os.path.join(top, '2026-11-28-triage.md'), 'w').close()
+            report = install.install(a, update=True, log=lambda *x: None)
+            self.assertEqual(report['reports_not_moved'], ['journal/reports/2026-11-28-triage.md'])
+            self.assertEqual(os.listdir(os.path.join(tmp, 'elsewhere')), [])
+
+    def test_reports_are_never_moved_outside_the_vault(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = answers_for(tmp, ['developer'], scheduler='none')
+            install.install(a, log=lambda *x: None)
+            journal = os.path.join(a['vault_path'], 'journal')
+            moved_out = os.path.join(tmp, 'elsewhere')
+            shutil.move(journal, moved_out)
+            os.symlink(moved_out, journal)  # journal itself is a link to a folder outside the vault
+            open(os.path.join(moved_out, 'reports', '2026-11-28-triage.md'), 'w').close()
+            report = install.install(a, update=True, log=lambda *x: None)
+            self.assertEqual(report['reports_moved'], [])
+            self.assertTrue(os.path.isfile(os.path.join(moved_out, 'reports', '2026-11-28-triage.md')))
 
     def test_update_needs_an_installed_vault(self):
         with tempfile.TemporaryDirectory() as tmp:

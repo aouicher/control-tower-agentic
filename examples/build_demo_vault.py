@@ -722,7 +722,7 @@ Criticality `critical` means a silent service or a new error signature is red. C
 """)
         # morning triage
         t = d.isoformat()
-        self.note(f'journal/reports/{t}-triage.md', self.base(f'Triage {t}', d, 'report', ['report', 'triage'], 'draft') + [
+        self.note(f'journal/reports/triage/{t}-triage.md', self.base(f'Triage {t}', d, 'report', ['report', 'triage'], 'draft') + [
             ('report_kind', 'triage')], f"""
 # 🩺 Triage {t}
 
@@ -768,7 +768,7 @@ Criticality `critical` means a silent service or a new error signature is red. C
 > - checkout-web: signature `TypeError address.postcode`, item 4807, first seen {self.day(-1).isoformat()} 17:12.
 """)
         # service health
-        self.note(f'journal/reports/{t}-health.md', self.base(f'Service health {t}', d, 'report', ['report', 'health'], 'draft') + [
+        self.note(f'journal/reports/health/{t}-health.md', self.base(f'Service health {t}', d, 'report', ['report', 'health'], 'draft') + [
             ('report_kind', 'health')], f"""
 # 🩺 Service health {t}
 
@@ -830,7 +830,7 @@ Criticality `critical` means a silent service or a new error signature is red. C
             actions = '- None this week.'
             if stale:
                 actions = '- None new: the platform blockers are already tracked in [[database-upgrade]].'
-            self.note(f'journal/reports/{(when - datetime.timedelta(days=when.weekday())).isoformat()}-delivery.md', self.base(f'Delivery digest {wk}', when, 'report', ['report', 'delivery']) + [
+            self.note(f'journal/reports/delivery/{(when - datetime.timedelta(days=when.weekday())).isoformat()}-delivery.md', self.base(f'Delivery digest {wk}', when, 'report', ['report', 'delivery']) + [
                 ('report_kind', 'delivery')], f"""
 # 🚧 Delivery digest {wk}
 
@@ -896,7 +896,7 @@ PR counts do not measure value.
 """)
         # debt review and its area note
         dt = fri.isoformat()
-        self.note(f'journal/reports/{dt}-debt.md', self.base(f'Debt review {dt}', fri, 'report', ['report', 'debt'], 'draft') + [
+        self.note(f'journal/reports/debt/{dt}-debt.md', self.base(f'Debt review {dt}', fri, 'report', ['report', 'debt'], 'draft') + [
             ('report_kind', 'debt')], f"""
 # 🧱 Debt review {dt}
 
@@ -1170,7 +1170,7 @@ Method: **RICE** = reach x impact x confidence / effort.
         # product weekly: written on Monday for the previous ISO week
         mon = self.day(-d.weekday())
         pw = iso_week(mon - datetime.timedelta(days=1))
-        self.note(f'journal/reports/{(mon - datetime.timedelta(days=7)).isoformat()}-product-weekly.md', self.base(f'Product weekly {pw}', mon, 'report', ['report']) + [
+        self.note(f'journal/reports/product-weekly/{(mon - datetime.timedelta(days=7)).isoformat()}-product-weekly.md', self.base(f'Product weekly {pw}', mon, 'report', ['report']) + [
             ('report_kind', 'product-weekly')], f"""
 # 📦 Product weekly {pw}
 

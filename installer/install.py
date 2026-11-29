@@ -552,7 +552,7 @@ class Ctx:
         self.report = {'vault': self.vault, 'ct_home': self.ct_home, 'created': 0, 'kept': 0, 'jobs': [], 'jobs_skipped': [],
                        'warnings': [], 'schedule': None, 'updated': [], 'stashed': [], 'skipped': [], 'stash_dir': self.stash_dir,
                        'routines': [], 'routines_skipped': [], 'vault_mode': 'runtime' if self.runtime_only else 'full',
-                       'permissions_summary': [], 'everywhere': None, 'owner': {'name': a['owner_name'], 'handle': a['owner_handle'], 'timezone': a['timezone']}}
+                       'permissions_summary': [], 'everywhere': None, 'reports_moved': [], 'reports_not_moved': [], 'owner': {'name': a['owner_name'], 'handle': a['owner_handle'], 'timezone': a['timezone']}}
         self.files = {}  # vault paths written by this run: checksummed into the manifest
         self.seen = set()  # every kit file of the vault this run produces, written or not
         self.approved = approved_servers(self.vault, a, recorded_servers(a))  # the servers jobs may start, as approved
@@ -573,7 +573,7 @@ class Ctx:
             raise InstallError(f'your report {", ".join(clash)} has the id of a pack job: choose another id')
         taken = sorted(j['id'] for j in pack_jobs if any(MY_REPORTS.match(posixpath.normpath(str(o))) for o in j['meta'].get('outputs', [])))
         if taken:  # a report named ...-my-<id> is the user's own
-            raise InstallError(f'pack job {", ".join(taken)} declares a report named like your own (journal/reports/<date>-my-...)')
+            raise InstallError(f'pack job {", ".join(taken)} declares a report named like your own (journal/reports/my-.../ or <date>-my-...)')
         known = set((a.get('servers') or {}).values())
         for j in pack_jobs + mine:
             cfg = (a.get('jobs') or {}).get(j['id'], {})
@@ -658,6 +658,30 @@ def step_fresh(ctx, fresh):
             moved.append((os.path.join(ctx.vault, rel), os.path.join(archive, rel)))
         ctx.installed = {k: v for k, v in ctx.installed.items() if k != rel}
     return moved
+
+
+DATED_REPORT = re.compile(r'^\d{4}-\d{2}-\d{2}-([a-z0-9][a-z0-9-]*)\.md$')
+
+
+def step_reports(ctx):
+    """Update mode: each report still at the top of journal/reports/ (YYYY-MM-DD-<kind>.md, a regular file) moves into the
+    folder of its kind, journal/reports/<kind>/, under the same name. A name already taken there, or a kind folder that is
+    a symlink or a file, leaves the report where it is, listed in reports_not_moved."""
+    top = os.path.join(ctx.vault, 'journal', 'reports')
+    if not ctx.update or not os.path.isdir(top) or os.path.realpath(top) != os.path.join(os.path.realpath(ctx.vault), 'journal', 'reports'):
+        return  # not there, or a link takes it out of the vault
+    for name in sorted(os.listdir(top)):
+        src, m = os.path.join(top, name), DATED_REPORT.match(name)
+        if not m or os.path.islink(src) or not os.path.isfile(src):
+            continue
+        folder = os.path.join(top, m.group(1))
+        if os.path.islink(folder) or os.path.lexists(os.path.join(folder, name)) or (os.path.lexists(folder) and not os.path.isdir(folder)):
+            ctx.report['reports_not_moved'].append(f'journal/reports/{name}')
+            continue
+        ctx.report['reports_moved'].append(f'journal/reports/{m.group(1)}/{name}')
+        if not ctx.dry_run:
+            os.makedirs(folder, exist_ok=True)
+            os.rename(src, os.path.join(folder, name))
 
 
 def step_vault(ctx):
@@ -931,6 +955,7 @@ def install(answers, repo=REPO, dry_run=False, schedule=None, launch_agents_dir=
     moved = step_fresh(ctx, fresh)
     try:
         if not ctx.runtime_only:               # runtime-only: the vault is the user's own, nothing of the kit goes in it
+            step_reports(ctx)
             step_vault(ctx)
             step_adapters(ctx)
         step_runtime(ctx)
@@ -995,6 +1020,10 @@ def print_report(report, dry_run):
               f"{len(report['stashed'])} kept because you edited them, {len(report['skipped'])} you deleted left deleted")
         for rel in report['stashed']:
             print(f"  edited by you, new version {'would be ' if dry_run else ''}saved for merging: {rel}")
+        for rel in report['reports_moved']:
+            print(f"  report {'would be ' if dry_run else ''}moved into the folder of its kind: {rel}")
+        for rel in report['reports_not_moved']:
+            print(f"  report left where it is (its kind's folder has that name, or is not a folder): {rel}")
         if report['stashed'] and not dry_run:
             print(f"  new versions are in {report['stash_dir']}: compare and merge what you want (or ask Claude: "
                   '"merge the kit updates from .control-tower/updates"), then delete that folder')

@@ -6,14 +6,14 @@ argument-hint: "[YYYY-Www]"
 
 # Weekly digest
 
-Output: `journal/reports/<Monday YYYY-MM-DD>-delivery.md`, a refreshed `cockpit/delivery.md`, and refreshed {{ct.workstream}} notes. Read `.claude/rules/engineering.md` first: its counting rules are binding.
+Output: `journal/reports/delivery/<Monday YYYY-MM-DD>-delivery.md`, a refreshed `cockpit/delivery.md`, and refreshed {{ct.workstream}} notes. Read `.claude/rules/engineering.md` first: its counting rules are binding.
 
 ## Steps
 
 If the prompt has a `## Run context`, take dates and times from it and do not run `date`; otherwise get them as below.
 
 1. Get the ISO week (`date +%G-W%V`, or the argument) and its Monday to Sunday dates, in the user's timezone.
-2. Read the previous delivery report in `journal/reports/` (for trends) and the notes in `team/` of `type: team`: their `tracker` property gives the issue key prefixes per {{ct.team}}.
+2. Read the previous delivery report, the latest in `journal/reports/delivery/` (for trends), and the notes in `team/` of `type: team`: their `tracker` property gives the issue key prefixes per {{ct.team}}.
 3. **Merged PRs** (capability `code`, see `.claude/adapters/code.md`): for each repository, list PRs merged in the week with an explicit limit of at least 100. If the result length equals the limit, split the window by day until each query returns fewer items. Attribute each PR to {{ct.a_team}} through the key prefix in its title or branch; the rest is "unattributed".
 4. **Stale open PRs**: open PRs older than 7 days, with an explicit limit, listed by age.
 5. **Sprint status** (capability `tracker`, see `.claude/adapters/tracker.md`): per {{ct.team}}, the active sprint: committed, done, in progress, in review, blocked. Paginate until no next page; otherwise write "at least N (truncated)". Never report a count from a truncated page.
@@ -23,7 +23,7 @@ If the prompt has a `## Run context`, take dates and times from it and do not ru
 9. Write the report and the cockpit block (layout below). If a source fails, write the exact error in the annex and continue: a failed source is "not verified", never zero.
 10. Propose at most 3 `#to-triage` tasks, for new important findings only (for example a PR stuck for two weeks, {{ct.a_team}} with half its sprint blocked), in the report's `## ✅ Actions` section, naming the {{ct.team}} or {{ct.workstream}} concerned with a wikilink. Before proposing a task, Grep the vault for open `#to-triage` tasks and other open tasks with the same action, and skip duplicates. Also skip findings already raised in the previous report.
 
-## Report layout (`journal/reports/<Monday YYYY-MM-DD>-delivery.md`)
+## Report layout (`journal/reports/delivery/<Monday YYYY-MM-DD>-delivery.md`)
 
 Frontmatter: `title: "Delivery digest <YYYY-Www>"`, `date: <today, YYYY-MM-DD>`, `type: report`, `report_kind: delivery`, `tags: [report, delivery]`, `status: active`.
 

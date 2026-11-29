@@ -9,11 +9,11 @@ Read `.claude/adapters/email.md` first: it names the mail tool and its read tool
 - Page until the cap or the end, and say "at least N" when the cap stops you.
 
 ## Steps
-1. Read the previous `????-??-??-mail-follow-ups.md` report in `journal/reports/` with Read, if any, to say what is new since.
+1. Read the previous report, the latest file in `journal/reports/mail-follow-ups/` (names start with their date: the last one listed is the latest), with Read, if any, to say what is new since.
 2. Waiting on {{ct.owner_name}}: search the inbox for threads of the window (at most 40). Keep those whose latest message is not yours, is at least 2 working days old, and asks something of {{ct.owner_name}} (a question, a request, a decision).
 3. Waiting on others: search the sent mail of the window (`in:sent`, at most 40 threads). Keep those whose latest message is yours, is at least 3 working days old, and asks something of the other person.
 4. For each kept thread: sender or recipient (first name and organization), subject in a few words, what is awaited, since when (days).
-5. Write `journal/reports/<Monday YYYY-MM-DD>-mail-follow-ups.md` (replace it if it exists), frontmatter `title: "Mail follow-ups <Monday YYYY-MM-DD>"`, `date: YYYY-MM-DD` (today), `type: report`, `report_kind: mail-follow-ups`, `tags: [report, mail]`, `status: draft`:
+5. Write `journal/reports/mail-follow-ups/<Monday YYYY-MM-DD>-mail-follow-ups.md` (replace it if it exists), frontmatter `title: "Mail follow-ups <Monday YYYY-MM-DD>"`, `date: YYYY-MM-DD` (today), `type: report`, `report_kind: mail-follow-ups`, `tags: [report, mail]`, `status: draft`:
    - `# ⏳ Mail follow-ups, week of <Monday DD/MM/YYYY>`, then `🕐 Generated on DD/MM/YYYY at HH:MM`.
    - `> [!summary] Summary`: 🟢, 🟠 (something waits more than 5 working days) or 🔴 (something waits more than 10, or a customer or regulator waits), the headline (N waiting on you, M waiting on others), 3 bullets max.
    - `## 📥 Waiting on you`: ONE table `| From | Subject | What is awaited | Since |`, oldest first, max 10 rows. If none: "Nothing waits on you".

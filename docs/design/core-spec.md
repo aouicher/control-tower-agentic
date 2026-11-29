@@ -54,7 +54,7 @@ Common: `title`, `date` (creation date), `tags`, `type`, `status` (`draft | acti
 | `person` | `team/` | `role`, `team`, `signal`, `rag`, `last_one_to_one` |
 | `daily` | `journal/daily/<YYYY>/` | none |
 | `weekly` | `journal/daily/<YYYY>/` | none |
-| `report` | `journal/reports/` | `report_kind` |
+| `report` | `journal/reports/<kind>/` | `report_kind` |
 | `meeting` | `journal/meetings/<type>/` | `meeting_type` |
 | `resource` | `library/` | none |
 | `hub` | `cockpit/`, root | none |

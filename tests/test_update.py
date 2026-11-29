@@ -118,6 +118,17 @@ class UpdateTests(unittest.TestCase):
         subprocess.run(GIT + ['clone', '-q', self.origin, spaced], check=True, capture_output=True)
         self.assertEqual(kit_commit(spaced), git(spaced, 'rev-parse', 'HEAD'))
 
+    def test_an_update_tells_which_reports_it_moved(self):
+        self.install()
+        reports = os.path.join(self.vault, 'journal', 'reports')
+        os.makedirs(reports, exist_ok=True)
+        open(os.path.join(reports, '2026-11-28-triage.md'), 'w').close()
+        self.upstream()
+        r, out = self.update('--apply', '--to', self.check()['to'])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(out['reports'], ['report moved into the folder of its kind: journal/reports/triage/2026-11-28-triage.md'])
+        self.assertTrue(os.path.isfile(os.path.join(reports, 'triage', '2026-11-28-triage.md')))
+
     def test_a_developer_s_changes_are_never_discarded(self):
         self.install()
         self.upstream()

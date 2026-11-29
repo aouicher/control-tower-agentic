@@ -16,7 +16,7 @@
     ]
   },
   "outputs": [
-    "journal/reports/YYYY-MM-DD-dev-morning.md"
+    "journal/reports/dev-morning/YYYY-MM-DD-dev-morning.md"
   ],
   "permissions": {
     "allow": [],

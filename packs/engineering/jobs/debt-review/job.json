@@ -16,7 +16,7 @@
     ]
   },
   "outputs": [
-    "journal/reports/YYYY-MM-DD-debt.md",
+    "journal/reports/debt/YYYY-MM-DD-debt.md",
     "work/areas/technical-debt.md"
   ],
   "permissions": {

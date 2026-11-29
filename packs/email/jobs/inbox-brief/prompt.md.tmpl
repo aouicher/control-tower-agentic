@@ -9,11 +9,11 @@ Read `.claude/adapters/email.md` first: it names the mail tool and its read tool
 - Page until the cap or the end, and say "at least N" when the cap stops you.
 
 ## Steps
-1. Read the previous `????-??-??-inbox.md` report in `journal/reports/` with Read, if any: a thread already listed there is left out unless a new message arrived since.
+1. Read the previous report, the latest file in `journal/reports/inbox/` (names start with their date: the last one listed is the latest), with Read, if any: a thread already listed there is left out unless a new message arrived since.
 2. Search the inbox for threads with a message received in the window (at most 50 threads), as above.
 3. Keep the threads that need {{ct.owner_name}}: a question, a request, a decision, a document to review, a deadline. For each, note: sender (first name and organization), subject in a few words, one-line summary, what is expected (reply, decision, read, nothing), deadline if the message states one.
 4. Classify: 🔴 action today (a deadline today or tomorrow, a blocker, a customer or regulator waiting), 🟠 this week, ⚪ for information (count them, do not list them).
-5. Write `journal/reports/YYYY-MM-DD-inbox.md` (today's date; replace it if it exists), frontmatter `title: "Inbox YYYY-MM-DD"`, `date: YYYY-MM-DD` (today), `type: report`, `report_kind: inbox`, `tags: [report, inbox]`, `status: draft`:
+5. Write `journal/reports/inbox/YYYY-MM-DD-inbox.md` (today's date; replace it if it exists), frontmatter `title: "Inbox YYYY-MM-DD"`, `date: YYYY-MM-DD` (today), `type: report`, `report_kind: inbox`, `tags: [report, inbox]`, `status: draft`:
    - `# 📥 Inbox YYYY-MM-DD`, then `🕐 Generated on DD/MM/YYYY at HH:MM`.
    - `> [!summary] Summary`: 🟢 (nothing needs you), 🟠 or 🔴, the headline (how many threads need you), 3 bullets max.
    - `## 🔴🟠 Needs you`: ONE table `| | From | Subject | What is expected | Deadline |`, max 10 rows, one short phrase per cell, most urgent first. If none: "Nothing needs you".

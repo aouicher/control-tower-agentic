@@ -227,6 +227,10 @@ def reinstall(path, data, args, before, after):
         print(f'error: the change is saved, but the schedule could not be {"loaded" if after else "unloaded"}: '
               + ('; '.join(problems) or 'no scheduler on this computer'), file=sys.stderr)
         return 3
+    for rel in report['reports_moved']:
+        print(f'report moved into the folder of its kind: {rel}')
+    for rel in report['reports_not_moved']:
+        print(f"report left where it is (its kind's folder has that name, or is not a folder): {rel}")
     return 0
 
 

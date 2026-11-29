@@ -14,7 +14,7 @@
     "optional": []
   },
   "outputs": [
-    "journal/reports/YYYY-MM-DD-mail-follow-ups.md",
+    "journal/reports/mail-follow-ups/YYYY-MM-DD-mail-follow-ups.md",
     "cockpit/mail.md"
   ],
   "permissions": {
