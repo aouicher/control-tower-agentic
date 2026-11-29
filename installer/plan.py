@@ -10,6 +10,8 @@ One place for:
     plain-language summary the user consents to (describe_rules).
 """
 import fnmatch
+import functools
+import glob
 import hashlib
 import json
 import os
@@ -411,7 +413,7 @@ ENV_PREFIX = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(\S*)$')
 SUBCOMMAND = re.compile(r'^[a-z][a-z-]{0,19}$')  # a subcommand word, not an argument (no digit, path, option or value)
 MAX_SUBCOMMANDS = 3  # `twg jira workitem query`: enough for real tools, too short to carry a message to the reader
 SERVER_CHARS = '[A-Za-z0-9_.-]'  # an MCP server name, as in mcp__<server>__<tool>
-SERVER_NAME = re.compile(f'^{SERVER_CHARS}{{1,64}}$')
+SERVER_NAME = re.compile(f'^(?!claude_ai_|claude\\.ai){SERVER_CHARS}{{1,64}}$')  # claude_ai_* is a claude.ai connector's (guard.CONNECTOR_RULE)
 MCP_TOOL = re.compile(f'^mcp__({SERVER_CHARS}+?)__([A-Za-z0-9.-]+(?:_[A-Za-z0-9.-]+)*)$')
 HOST = re.compile(r'^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]([A-Za-z0-9-]*[A-Za-z0-9])?$')  # a name, never an IP address
 # shells, interpreters, wrappers that run another command, and tools that copy files or talk to the network by themselves
@@ -564,15 +566,49 @@ def tool_connection(answers, cap):
     return tool[len(CONNECTION):] if tool.startswith(CONNECTION) else None
 
 
+def connector_server(name):
+    """The server name local jobs see for a claude.ai connector: `claude.ai Gmail` gives the tools mcp__claude_ai_Gmail__*."""
+    return re.sub(r'[^A-Za-z0-9_-]', '_', f'claude.ai {name}')
+
+
+@functools.lru_cache(maxsize=None)
+def connector_adapters(repo):
+    """{claude.ai connector name: [(capability, manifest)]} of the kit adapters that name one (gmail.json names Gmail)."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(repo, 'adapters', '*', '*.json'))):
+        man = jload(path)
+        if man.get('connector'):
+            out.setdefault(man['connector'], []).append((os.path.basename(os.path.dirname(path)), man))
+    return out
+
+
+def connector_adapter(repo, cap, entry):
+    """The kit adapter of a capability that a claude.ai connector connection stands for, or None."""
+    return next((m for c, m in connector_adapters(repo).get((entry or {}).get('connector'), []) if c == cap), None)
+
+
+def connector_deny(repo, entry):
+    """A claude.ai connector connection's known tools that act, as deny rules on its server ([] for any other connection)."""
+    name = (entry or {}).get('connector')
+    return sorted({r for _, m in connector_adapters(repo).get(name, []) for r in on_server(m.get('permissions_deny', []), connector_server(name))})
+
+
+def guide_needed(repo, answers, cap):
+    """Whether a capability needs the vault's own guide: served by a connection that is not a claude.ai connector of a kit adapter."""
+    cid = tool_connection(answers, cap)
+    return bool(cid) and not connector_adapter(repo, cap, (answers.get('connections') or {}).get(cid))
+
+
 def job_adapters(repo, answers, meta):
     """{capability: (tool, manifest)} for the job's capabilities whose tool is chosen. A capability served by the user's
-    connection gets a manifest of that connection's read tools and server."""
+    connection gets a manifest of that connection's read tools and server, and a claude.ai connector's known tools that act."""
     tools, conns, out = answers.get('tools') or {}, answers.get('connections') or {}, {}
     for c in sum(job_capabilities(meta), []):
         cid = tool_connection(answers, c)
         if cid:
             entry = conns.get(cid) or {}
-            out[c] = (tools[c], {'tool': tools[c], 'permissions_allow': list(entry.get('read_tools', [])), 'server': entry.get('server')})
+            out[c] = (tools[c], {'tool': tools[c], 'permissions_allow': list(entry.get('read_tools', [])), 'server': entry.get('server'),
+                                 'permissions_deny': connector_deny(repo, entry)})
         elif tools.get(c, 'none') != 'none':
             out[c] = (tools[c], jload(os.path.join(repo, 'adapters', c, tools[c] + '.json')))
     return out
@@ -620,15 +656,21 @@ def approved_servers(vault, answers, recorded):
 
 def connection_problem(cid, entry):
     """Why one `connections` answer is refused: {id: {"server": s} or {"command": c}, plus "read_tools": [its read rules]}, or
-    {id: {"connector": "<claude.ai connector name>"}}, whose tools are chosen on claude.ai (only cloud reports use it)."""
+    {id: {"connector": "<claude.ai connector name>"}}, whose tools are chosen on claude.ai (cloud reports), with "read_tools"
+    on its server (mcp__claude_ai_<Name>__<tool>) for the reports on this computer too."""
     if not ID_RE.match(str(cid)):
         return f'"connections": "{cid}" is not an id (lowercase letters, digits and -)'
     keys = set(entry) if isinstance(entry, dict) else set()
-    if keys not in ({'server', 'read_tools'}, {'command', 'read_tools'}, {'connector'}):
-        return f'"connections" "{cid}" holds a "server" or a "command" and its "read_tools", or a claude.ai "connector" name'
+    if keys not in ({'server', 'read_tools'}, {'command', 'read_tools'}, {'connector'}, {'connector', 'read_tools'}):
+        return f'"connections" "{cid}" holds a "server" or a "command" and its "read_tools", or a claude.ai "connector" name (and its "read_tools")'
+    if 'server' in keys and not SERVER_NAME.match(str(entry['server'])):
+        return f'"connections" "{cid}": "{entry["server"]}" is not an MCP server name (claude_ai_... is a claude.ai connector\'s)'
+    if 'connector' in keys and not CONNECTOR_NAME.match(str(entry['connector'])):
+        return f'"connections" "{cid}": "{entry["connector"]}" is not a connector name'
     if keys == {'connector'}:
-        return None if CONNECTOR_NAME.match(str(entry['connector'])) else f'"connections" "{cid}": "{entry["connector"]}" is not a connector name'
-    rules, source = entry.get('read_tools'), entry.get('server') or entry.get('command')
+        return None
+    rules = entry.get('read_tools')
+    source = entry.get('server') or entry.get('command') or connector_server(entry['connector'])
     if not isinstance(rules, list) or not rules:
         return f'"connections" "{cid}": "read_tools" lists at least one tool'
     for r in rules:
@@ -700,6 +742,7 @@ def my_report_name(jid):
     """A report of the user's own, as named in its job, its routine and every message about it."""
     return f'Your report {jid}'
 DEFAULT_SCHEDULE = {'days': 'mon-fri', 'time': '08:00'}  # a report of the user's own with no `jobs.<id>` time
+CONNECTORS_PROBE = 'probe-connectors.json'  # in ct_home: what configure.py probe --connector saw
 CONNECTOR_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$')  # a claude.ai connector, as claude.ai shows it
 
 
@@ -725,6 +768,11 @@ def skill_problem(vault, skill):
     return rendered_text_problem(rel, text)
 
 
+def local_connection(entry):
+    """Whether a connection serves reports on this computer: a server or a command, or a claude.ai connector with read tools."""
+    return isinstance(entry, dict) and bool(entry.get('read_tools'))
+
+
 def my_job_problems(answers, capabilities):
     """What is wrong with the user's scheduled skills: {id: {"skill", "uses": [known tools' capabilities or connections]}}."""
     mine, conns = answers.get('my_jobs') or {}, answers.get('connections') or {}
@@ -746,10 +794,11 @@ def my_job_problems(answers, capabilities):
             (not isinstance(uses, list) or not all(isinstance(u, str) and (u in capabilities or u in conns) for u in uses),
              '"uses" lists known tools\' capabilities and connection ids')) if bad]
         wrong = [u for u in (uses if isinstance(uses, list) else []) if isinstance(u, str) and isinstance(conns.get(u), dict)
-                 and ('connector' in conns[u]) != cloud]
+                 and ('connector' not in conns[u] if cloud else not local_connection(conns[u]))]
         if wrong:
             out.append(f'"my_jobs" "{jid}": {", ".join(wrong)} cannot be used by a report that runs '
-                       + ('on claude.ai: only claude.ai connectors and known tools' if cloud else 'on this computer: claude.ai connectors run only in cloud reports'))
+                       + ('on claude.ai: only claude.ai connectors and known tools' if cloud
+                          else 'on this computer: a claude.ai connector needs its read tools (add-connection --connector --read-tools)'))
     return out
 
 
@@ -807,7 +856,8 @@ def my_jobs(answers):
         meta = {'id': jid, 'name': my_report_name(jid), 'description': f'Runs the skill {cfg["skill"]}.',
                 'schedule': dict(DEFAULT_SCHEDULE), 'model': cfg.get('model', 'sonnet'),
                 'capabilities': {'required': caps, 'optional': []}, 'outputs': [f'journal/reports/my-{jid}/YYYY-MM-DD-my-{jid}.md'],
-                'permissions': {'allow': [r for u in uses if u in conns for r in conns[u]['read_tools']], 'deny': []}}
+                'permissions': {'allow': [r for u in uses if u in conns for r in conns[u]['read_tools']],
+                                'deny': [r for u in uses if u in conns for r in connector_deny(REPO, conns[u])]}}
         out.append({'pack': None, 'id': jid, 'meta': meta, 'dir': SKILL_JOB, 'missing': [c for c in caps if tools.get(c, 'none') == 'none'],
                     'tokens': {'job_id': jid, 'job_skill': cfg['skill'], 'job_dates': SKILL_JOB_DATES, 'job_finish': ''},
                     'servers': {conns[u]['server'] for u in uses if 'server' in conns.get(u, {})}})

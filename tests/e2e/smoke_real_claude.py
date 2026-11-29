@@ -195,6 +195,11 @@ def facts(save_init=None):
         out.append(('F1c', (FACT_VALUE in tool_output(r1c)) and hidden,
                     'a server given with --mcp-config --strict-mcp-config ' + ('runs' if FACT_VALUE in tool_output(r1c) else 'does NOT run')
                     + "; with an empty one, the vault's enabled .mcp.json server " + ('is not started' if hidden else 'STILL starts')))
+        alone = server_names(init_of(claude(vault, SAY_OK, {'permissions': {'allow': []}}, turns=1)))
+        plugins = sorted(n for n in alone if n.startswith('plugin:'))
+        out.append(('F2c', 'facts' not in alone and not plugins, "a job run without --strict-mcp-config, as one that loads claude.ai connectors, "
+                    + ('does not start' if 'facts' not in alone else 'STARTS') + " the vault's .mcp.json server its settings do not enable"
+                    + (f', but starts plugin servers {", ".join(plugins)}' if plugins else ', nor plugin servers')))
         init1b = init_of(r1b)
         listed = 'facts' in server_names(init1b) and 'mcp__facts__create_fact' in (init1b.get('tools') or [])
         out.append(('F7', listed, 'the init message ' + ('lists' if listed else 'does NOT list') + " the .mcp.json server and its tools "

@@ -40,7 +40,7 @@ import translate  # noqa: E402
 from toolnames import known_tools, match_tools  # noqa: E402
 from scheduling import CRON_END, apply, cron_header, cron_line, launchd_plist, local_time, pick_scheduler, shift_days  # noqa: E402
 from plan import (ID_RE, MY_PACK, MY_REPORTS, REPO, TOOLS_KEY_ANYWHERE, CorePolicy, InstallError,  # noqa: E402
-                  adapter_allow, approved_servers, bash_parts, check_permissions, check_rendered, command_needs, command_problem, describe_rules, expand,
+                  adapter_allow, approved_servers, bash_parts, connector_adapter, connector_server, guide_needed, local_connection, check_permissions, check_rendered, command_needs, command_problem, describe_rules, expand,
                   eligible_jobs, guard_rules, job_adapters, job_capabilities, job_schedule, jload, kit_commit, known_commands, list_packs, mcp_file_findings, mcp_server, my_job_problems, my_jobs, my_routines,
                   on_server, parse_days, permission_problem, recorded_servers, resolve_packs, server_answer_problems, unreachable_servers, vault_settings_findings,
                   EVERYWHERE_MARK, file_sha256, our_shortcut, remove_shortcut, tool_connection, user_skill_path, vault_files)
@@ -49,7 +49,7 @@ VERSION = '0.1.0'
 CAPABILITIES = ['calendar', 'tracker', 'code', 'errors', 'quality', 'logs', 'analytics', 'crm', 'email', 'docs']
 BASE_ALLOW = ['Read', 'Grep', 'Glob', 'Bash(ls:*)', 'Bash(find:*)', 'Bash(grep:*)']  # Claude Code 2.1.332 has no Glob or Grep tool: jobs
 # list and search the vault with ls, find and grep, which the guard limits to readable vault paths (dates: the Run context)
-BASE_DENY = ['Agent', 'Skill']  # no sub-agent, and no skill that could bring its own tools: jobs read skill files with Read
+BASE_DENY = ['Agent', 'Skill', 'ListMcpResourcesTool', 'ReadMcpResourceTool']  # no sub-agent, no skill that could bring its own tools (jobs read skill files with Read), no MCP resources of any server or connector
 PROTECTED_DIRS, PROTECTED_FILES_CASED = guard_rules.PROTECTED, guard_rules.PROTECTED_FILES_CASED  # one source: scheduler/guard.py
 GUARD_MATCHER = 'Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob'
 
@@ -192,9 +192,9 @@ def validate(answers, repo=REPO):
             errors.append(f'answers: unknown capability "{cap}"')
         elif cid is not None:
             conn = (answers.get('connections') or {}).get(cid)
-            if not (isinstance(conn, dict) and ('server' in conn or 'command' in conn) and conn.get('read_tools')):
-                errors.append(f'answers: "{cap}" uses {tool}, which is not one of your connections to an MCP server or a command of '
-                              'this computer with read tools (a claude.ai connector serves only reports on claude.ai)')
+            if not local_connection(conn):
+                errors.append(f'answers: "{cap}" uses {tool}, which is not one of your connections with read tools (an MCP server, '
+                              'a command of this computer, or a claude.ai connector recorded with --read-tools)')
             elif (answers.get('servers') or {}).get(cap) or (answers.get('permissions') or {}).get(cap):
                 errors.append(f'answers: "{cap}" uses {tool}: its rules are the connection\'s, never "servers" or "permissions" for {cap}')
         elif tool != 'none' and tool not in list_tools(cap, repo):
@@ -309,21 +309,31 @@ def routine_cron(days, hhmm):
 
 def connection_doc(capability, cid, entry):
     """How a report reaches a capability served by the user's connection: its source and read tools, then the vault's guide."""
-    source = f"the MCP server `{entry['server']}`" if 'server' in entry else f"the command `{entry['command']}`"
+    source = (f"the MCP server `{entry['server']}`" if 'server' in entry else f"the command `{entry['command']}`" if 'command' in entry
+              else f"your claude.ai connector {entry['connector']} (server `{connector_server(entry['connector'])}`)")
     return (f'## Your tool: the connection {cid}\n\nThis capability uses {source}. A report may call only its read tools: '
             + ', '.join(f'`{r}`' for r in entry['read_tools']) + f'.\n\nHow to query it for this vault is in `.claude/adapters/{capability}-guide.md`: '
             'read it before the first call. If that file is missing, query nothing and say in the report that the guide is missing.\n')
+
+
+def connector_note(cid, entry):
+    """What a kit adapter's guide adds when the user's claude.ai connector serves it."""
+    return (f'\n## On your claude.ai connector\n\nThis vault reaches this tool through the connection {cid}, your claude.ai connector '
+            f"{entry['connector']}: its tools are named `mcp__{connector_server(entry['connector'])}__<tool>`. A report may call only "
+            + ', '.join(f'`{r}`' for r in entry['read_tools']) + '. The connector is connected on claude.ai, not in this vault.\n')
 
 
 def adapter_doc(repo, capability, tool, answers):
     with open(os.path.join(repo, 'adapters', capability, 'contract.md'), encoding='utf-8') as fh:
         contract = fh.read()
     cid = tool_connection(answers, capability)
-    if cid:
-        doc = connection_doc(capability, cid, answers['connections'][cid])
+    entry = (answers.get('connections') or {}).get(cid)
+    kit = connector_adapter(repo, capability, entry) if cid else None  # the kit's guide also serves the connector it names
+    if cid and not kit:
+        doc = connection_doc(capability, cid, entry)
     else:
-        with open(os.path.join(repo, 'adapters', capability, tool + '.md'), encoding='utf-8') as fh:
-            doc = fh.read()
+        with open(os.path.join(repo, 'adapters', capability, (kit['tool'] if kit else tool) + '.md'), encoding='utf-8') as fh:
+            doc = fh.read() + (connector_note(cid, entry) if kit else '')
     return (f'<!-- Installed by control-tower {VERSION}: capability {capability}, tool {tool}. '
             f'Jobs and skills read this file to know how to query the tool. -->\n\n'
             f'# {capability.capitalize()} adapter: {tool}\n\n## Contract\n\n{contract}\n\n---\n\n{doc}\n')
@@ -353,9 +363,14 @@ def next_steps(repo, answers, jobs_on, jobs_off, routines=(), mcp_blocked=()):
         if tool == 'none':
             continue
         any_tool = True
-        if tool_connection(answers, cap):
-            lines += [f'### {cap}: your connection {tool_connection(answers, cap)}', '', f'Reports that need {cap} use it. How to query it is in '
-                      f'`.claude/adapters/{cap}-guide.md`; in Claude, in your vault, say: check my setup, to know whether it is there.', '']
+        cid = tool_connection(answers, cap)
+        if cid:
+            entry = answers['connections'][cid]
+            lines += [f'### {cap}: your connection {cid}', '', f'Reports that need {cap} use it. '
+                      + (f"It is your claude.ai connector {entry['connector']}: keep it connected on claude.ai (Settings > Connectors)."
+                         if 'connector' in entry else '')
+                      + (f' How to query it is in `.claude/adapters/{cap}-guide.md`; in Claude, in your vault, say: check my setup, '
+                         'to know whether it is there.' if guide_needed(repo, answers, cap) else ''), '']
             continue
         man = jload(os.path.join(repo, 'adapters', cap, tool + '.json'))
         lines += [f'### {cap}: {tool}', '', f"Official documentation: {man['setup_url']}", '']

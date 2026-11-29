@@ -17,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import install  # noqa: E402
 import scheduling  # noqa: E402
-from plan import REPO, CorePolicy, core_files, jload, mcp_file_findings, our_shortcut, skill_problem, tool_connection, vault_settings_findings  # noqa: E402
+from plan import CONNECTORS_PROBE, REPO, CorePolicy, core_files, guard_rules, guide_needed, jload, local_connection, mcp_file_findings, our_shortcut, skill_problem, tool_connection, vault_settings_findings  # noqa: E402
 
 LAYOUT = ['_inbox', 'cockpit', 'work/projects', 'work/areas', 'work/workstreams', 'work/decisions', 'work/risks', 'team',
           'journal/daily', 'journal/meetings', 'journal/reports', 'library', '_system/templates', '_system/dashboards',
@@ -54,6 +54,35 @@ def read(path):
         return fh.read()
 
 
+def safe_answers(vault):
+    """The answers, with `connections`, `tools` and `my_jobs` objects (of objects) even when edited by hand into something else."""
+    a = jload(os.path.join(vault, '.control-tower', 'answers.json'), {})
+    a = a if isinstance(a, dict) else {}
+    obj = lambda k: a.get(k) if isinstance(a.get(k), dict) else {}
+    return {**a, 'tools': obj('tools'), 'connections': {k: v for k, v in obj('connections').items() if isinstance(v, dict)},
+            'my_jobs': {k: v for k, v in obj('my_jobs').items() if isinstance(v, dict)}}
+
+
+def check_connectors(r, vault, ct_home, answers):
+    """The claude.ai connectors reports on this computer use: seen connected with their read tools by the latest probe."""
+    used = {tool_connection(answers, c) for c in answers['tools']}
+    used |= {u for cfg in answers['my_jobs'].values() if cfg.get('runs_on') != 'cloud' for u in cfg.get('uses') or [] if isinstance(u, str)}
+    seen = jload(os.path.join(ct_home, CONNECTORS_PROBE), {})
+    for cid, e in sorted(answers['connections'].items()):
+        if cid not in used or 'connector' not in e or not local_connection(e):
+            continue
+        name, got = e['connector'], seen.get(e['connector']) or {}
+        again = f'configure.py probe --vault {vault} --connector "{name}"'
+        missing = sorted(set(e['read_tools']) - set(got.get('tools') or []))
+        if not got:
+            r.add('warn', f'connector {name}', f'not checked: reports may not see it; run {again}')
+        elif got.get('status') != 'connected' or missing:
+            r.add('warn', f'connector {name}', f'seen as {got.get("status")}' + (f', without {", ".join(missing)}' if missing else '')
+                  + f': reports cannot read it; connect it on claude.ai (Settings > Connectors), then run {again}')
+        else:
+            r.add('ok', f'connector {name}', f'reports on this computer read it with {", ".join(e["read_tools"])}')
+
+
 def check(vault, ct_home, claude_bin='claude'):
     r = Report()
     vault = os.path.abspath(os.path.expanduser(vault))
@@ -64,6 +93,7 @@ def check(vault, ct_home, claude_bin='claude'):
     if not os.path.isdir(vault):
         r.add('FAIL', 'vault folder', f'{vault} does not exist')
         return r
+    answers = safe_answers(vault)
     mp = os.path.join(vault, '.control-tower', 'manifest.json')
     manifest = json.loads(read(mp)) if os.path.isfile(mp) else None  # read once, used below
     if (manifest or {}).get('vault_mode') == 'runtime':
@@ -136,7 +166,7 @@ def check(vault, ct_home, claude_bin='claude'):
                 ok = os.path.isfile(os.path.join(vault, '.claude', 'adapters', f'{cap}.md'))
                 r.add('ok' if ok else 'FAIL', f'adapter note {cap} ({tool})',
                       'installed; the connection itself is not checked: follow library/setup-next-steps.md' if ok else 'missing')
-            if tool_connection(manifest, cap) and not os.path.isfile(os.path.join(vault, '.claude', 'adapters', f'{cap}-guide.md')):
+            if tool_connection(manifest, cap) and guide_needed(REPO, answers, cap) and not os.path.isfile(os.path.join(vault, '.claude', 'adapters', f'{cap}-guide.md')):
                 r.add('warn', f'{cap} guide', f'.claude/adapters/{cap}-guide.md is missing: reports that need {cap} will not know how to '
                       'query your connection. In Claude, in this vault, say: connect a tool for ' + cap)
     shortcut, unedited = our_shortcut(ct_home)
@@ -167,7 +197,7 @@ def check_runtime(r, vault, ct_home):
         return r
     for f in ('install.json', 'bin/run_job.py', 'bin/guard.py'):
         r.add('ok' if os.path.isfile(os.path.join(ct_home, f)) else 'FAIL', f'runtime file {f}')
-    jobs_dir, sandboxed = os.path.join(ct_home, 'jobs'), []
+    jobs_dir, sandboxed, connector_jobs = os.path.join(ct_home, 'jobs'), [], []
     for j in sorted(os.listdir(jobs_dir)) if os.path.isdir(jobs_dir) else []:
         jd = os.path.join(jobs_dir, j)
         need = [f for f in ('prompt.md', 'job.json', 'settings.json') if not os.path.isfile(os.path.join(jd, f))]
@@ -183,12 +213,19 @@ def check_runtime(r, vault, ct_home):
                 continue
             if commands:
                 sandboxed.append(j)
+            if guard_rules.uses_connectors(st):
+                connector_jobs.append(j)  # it loads claude.ai connectors, and whatever ~/.claude.json starts for the vault
             writes = [a for a in st['permissions']['allow'] if a.startswith(('Write', 'Edit(')) or a in ('Write', 'Edit', 'Bash')]
             ok_scope = bool(writes) and all(a.startswith('Edit(/' + vault + '/') for a in writes)
             r.add('ok' if guard and ok_scope else 'FAIL', f'job {j}', 'guard hook and vault-scoped writes' if guard and ok_scope
                   else 'missing guard hook, or write permission missing or not scoped to the vault (re-run the installer)')
         except (ValueError, KeyError):
             r.add('FAIL', f'job {j}', 'settings.json is not valid')
+    local = guard_rules.connector_launch_problems(vault, jobs_dir) if connector_jobs else []
+    if local:
+        r.add('FAIL', 'reports with a claude.ai connector', f'{", ".join(connector_jobs)} would also start MCP servers that are not approved, so '
+              f'they do not run: {"; ".join(local)}. Connect or remove those servers in /control-tower; for ~/.claude.json, '
+              "`claude mcp remove --scope local` or remove the approvals from the vault's entry")
     if sandboxed and sys.platform.startswith('linux'):  # Claude Code's sandbox needs both on Linux (nothing on macOS)
         missing = [t for t in ('bwrap', 'socat') if not shutil.which(t)]
         r.add('FAIL' if missing else 'ok', 'sandbox tools',
@@ -199,6 +236,7 @@ def check_runtime(r, vault, ct_home):
     answers = install.jload(os.path.join(vault, '.control-tower', 'answers.json'), {})
     for level, text in mcp_file_findings(vault, answers):
         r.add(level, 'vault file .mcp.json', text)
+    check_connectors(r, vault, ct_home, safe_answers(vault))
     mine = answers.get('my_jobs') if isinstance(answers.get('my_jobs'), dict) else {}  # the doctor also runs on hand-broken answers
     for jid, cfg in sorted(mine.items()):
         why = skill_problem(vault, cfg.get('skill')) if isinstance(cfg, dict) else 'not a report record'

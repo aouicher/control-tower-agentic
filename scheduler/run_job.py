@@ -264,12 +264,13 @@ def outcome(rc, failed, refused, servers, hosts, error):
 NO_SERVERS = '{"mcpServers": {}}'  # for a job installed without an mcp.json
 
 
-def build_command(claude_bin, job, prompt, settings_path):
-    # only the MCP servers the installer copied for this job (connected ones, as approved), never the vault's .mcp.json
+def build_command(claude_bin, job, prompt, settings_path, connectors=False):
+    """The job's command: its copied MCP servers only, unless it may call a claude.ai connector (its allow list is then the limit)."""
     mcp = os.path.join(os.path.dirname(settings_path), 'mcp.json')
+    strict = [] if connectors else ['--strict-mcp-config']
     return [claude_bin, '-p', prompt, '--model', job.get('model', 'sonnet'),
             '--permission-mode', 'dontAsk', '--setting-sources', 'project', '--settings', settings_path,
-            '--mcp-config', mcp if os.path.isfile(mcp) else NO_SERVERS, '--strict-mcp-config', '--output-format', 'stream-json', '--verbose']
+            '--mcp-config', mcp if os.path.isfile(mcp) else NO_SERVERS, *strict, '--output-format', 'stream-json', '--verbose']
 
 
 def main():
@@ -292,7 +293,8 @@ def main():
     settings = os.path.join(jdir, 'settings.json')
     vault = os.path.expanduser(install['vault'])
     claude_bin = os.environ.get('CT_CLAUDE_BIN') or install.get('claude_bin', 'claude')
-    cmd = build_command(claude_bin, job, prompt, settings)
+    connectors = guard.uses_connectors(load(settings))
+    cmd = build_command(claude_bin, job, prompt, settings, connectors)
 
     if args.dry_run:
         shown = list(cmd)
@@ -305,12 +307,16 @@ def main():
     log, err = os.path.join(logs, f'{args.job}.log'), os.path.join(logs, f'{args.job}.stderr.log')
     now = lambda: datetime.datetime.now().astimezone().isoformat(timespec='seconds')
     risky = guard.risky_settings(os.path.join(vault, '.claude', 'settings.json'))
-    if risky:  # project settings load into every job: a rule or a hook there would run with it
-        with open(log, 'a', encoding='utf-8') as fh:
-            fh.write(f'{now()} {args.job} refused: the vault\'s .claude/settings.json sets {", ".join(risky)}, which would widen '
-                     'every job; keep it empty for jobs (Check my setup in /control-tower says what to do)\n')
-        notify('Control tower', f'Job {args.job} did not run: the vault settings would widen it. Open Claude in the vault and say: check my setup.')
-        return 3
+    local = guard.connector_launch_problems(vault, os.path.join(home, 'jobs')) if connectors else []
+    for found, why, short in ((risky, f"the vault's .claude/settings.json sets {', '.join(risky)}, which would widen every job; keep it empty "
+                               'for jobs', 'the vault settings would widen it'),  # project settings load into every job
+                              (local, f"it uses a claude.ai connector, so it would also start MCP servers outside their approved copy: {'; '.join(local)}",
+                               'it could start MCP servers that are not approved')):
+        if found:
+            with open(log, 'a', encoding='utf-8') as fh:
+                fh.write(f'{now()} {args.job} refused: {why} (Check my setup in /control-tower says what to do)\n')
+            notify('Control tower', f'Job {args.job} did not run: {short}. Open Claude in the vault and say: check my setup.')
+            return 3
     lock = os.path.join(home, 'locks', args.job + '.lock')
     if not acquire_lock(lock):
         with open(log, 'a', encoding='utf-8') as fh:

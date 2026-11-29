@@ -339,6 +339,63 @@ def risky_settings(path):
     return sorted(k for k, v in data.items() if k not in HARMLESS_SETTINGS or (HARMLESS_SETTINGS[k] is not None and v != HARMLESS_SETTINGS[k]))
 
 
+# Runner launch policy lives here too: this file is the only one shared by the copied runtime, the installer and the doctor.
+# A claude.ai connector's tools, as local jobs see them (plan.connector_server); no MCP server may be named claude_ai_* (plan.SERVER_NAME).
+CONNECTOR_RULE = 'mcp__claude_ai_'
+LOCAL_MCP_KEYS = ('mcpServers', 'enabledMcpjsonServers', 'enableAllProjectMcpServers')
+
+
+def uses_connectors(settings):
+    """Whether a job's settings allow a claude.ai connector tool: it then starts without --strict-mcp-config."""
+    allow = ((settings or {}).get('permissions') or {}).get('allow') or []
+    return any(str(r).startswith(CONNECTOR_RULE) for r in allow)
+
+
+def local_mcp_keys(vault, config=None):
+    """What Claude Code's own state (~/.claude.json, or under $CLAUDE_CONFIG_DIR) sets for the vault or the git root above it
+    that would start MCP servers without --strict-mcp-config: local-scope servers or .mcp.json approvals. Unreadable counts as set."""
+    path = config or os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~'), '.claude.json')
+    if not os.path.isfile(path):
+        return []
+    here = pathlib.Path(os.path.realpath(os.path.expanduser(vault)))
+    roots = {str(here)} | {str(p) for p in here.parents if (p / '.git').exists()}  # Claude Code may key a project by its git root
+    try:
+        with open(path, encoding='utf-8') as fh:
+            projects = json.load(fh).get('projects') or {}
+        entries = [e for p, e in projects.items() if isinstance(e, dict) and os.path.realpath(os.path.expanduser(p)) in roots]
+    except (OSError, ValueError, AttributeError):
+        return ['(unreadable)']
+    return sorted({k for e in entries for k in LOCAL_MCP_KEYS if e.get(k)})
+
+
+def unapproved_servers(vault, jobs_dir):
+    """Servers of the vault's .mcp.json whose entry is no job's approved copy (jobs/<id>/mcp.json): a job run without
+    --strict-mcp-config must not be able to start them, whether or not Claude Code would (runtime fact F2c)."""
+    path = os.path.join(os.path.expanduser(vault), '.mcp.json')
+    if not os.path.isfile(path):
+        return []
+    copies = []
+    for job in sorted(os.listdir(jobs_dir)) if os.path.isdir(jobs_dir) else []:
+        try:
+            with open(os.path.join(jobs_dir, job, 'mcp.json'), encoding='utf-8') as fh:
+                copies.append(json.load(fh).get('mcpServers') or {})
+        except (OSError, ValueError, AttributeError):
+            continue
+    try:
+        with open(path, encoding='utf-8') as fh:
+            declared = json.load(fh).get('mcpServers') or {}
+        return sorted(str(n) for n, e in declared.items() if not any(isinstance(c, dict) and c.get(n) == e for c in copies))
+    except (OSError, ValueError, AttributeError):
+        return ['(unreadable .mcp.json)']
+
+
+def connector_launch_problems(vault, jobs_dir):
+    """Why a job that loads claude.ai connectors may not start now: what it could start beyond its approved MCP servers."""
+    local, unapproved = local_mcp_keys(vault), unapproved_servers(vault, jobs_dir)
+    return ([f'Claude Code\'s ~/.claude.json sets {", ".join(local)} for the vault'] if local else []) + \
+        ([f'the vault\'s .mcp.json has {", ".join(unapproved)}, which no report is connected to as it is now'] if unapproved else [])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--vault', required=True)
