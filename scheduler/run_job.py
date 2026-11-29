@@ -75,7 +75,9 @@ def run_context(now):
         f'- Last complete ISO week: {week(day - 7 * one)}', f'- The week before: {week(day - 14 * one)}',
         f'- Previous working day: {before}, {DAYS[before.weekday()]}',
         f'- Unix time (epoch seconds, for tools that take one): now {int(now.timestamp())}, today 00:00 {midnight(day)}, '
-        f'previous working day 00:00 {midnight(before)}', ''])
+        f'previous working day 00:00 {midnight(before)}',
+        f'- Calendar days, for searches that take a day and not a time (Gmail `after:` and `before:`): previous working day {before:%Y/%m/%d}, '
+        f'today {day:%Y/%m/%d}, tomorrow {day + one:%Y/%m/%d}, 14 days ago {day - 14 * one:%Y/%m/%d}', ''])
 
 
 def redact(text, tail=False):

@@ -40,12 +40,18 @@ class RunContextTests(unittest.TestCase):
         self.assertIn('- The week before: 2026-W46, Monday 2026-11-09 to Sunday 2026-11-15', c)
         self.assertIn('- Previous working day: 2026-11-20, Friday', c)
         self.assertIn('- Unix time (epoch seconds, for tools that take one): now 1795417500, today 00:00 1795388400, previous working day 00:00 1795129200', c)
+        self.assertIn('previous working day 2026/11/20, today 2026/11/23, tomorrow 2026/11/24, 14 days ago 2026/11/09', c)
         self.assertTrue(c.startswith('## Run context\n'))
         self.assertIn('do not run `date`', c)
 
     def test_unix_times_follow_the_clock_change(self):
         c = context(2026, 3, 30, 8, 0)  # the clocks moved forward on Sunday 29 March: Friday midnight is 71 hours before Monday's
         self.assertIn('now 1774850400, today 00:00 1774821600, previous working day 00:00 1774566000', c)
+        self.assertIn('previous working day 2026/03/27, today 2026/03/30, tomorrow 2026/03/31, 14 days ago 2026/03/16', c)
+
+    def test_calendar_days_cross_month_and_year_ends(self):
+        self.assertIn('previous working day 2026/12/31, today 2027/01/01, tomorrow 2027/01/02, 14 days ago 2026/12/18', context(2027, 1, 1, 7, 45))
+        self.assertIn('previous working day 2026/11/27, today 2026/11/30, tomorrow 2026/12/01, 14 days ago 2026/11/16', context(2026, 11, 30, 7, 45))
 
     def test_a_sunday_is_still_in_its_own_iso_week(self):
         c = context(2026, 11, 29, 23, 59)
