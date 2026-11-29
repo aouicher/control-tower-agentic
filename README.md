@@ -24,6 +24,14 @@ In the Claude desktop app, open the **Code** tab, choose any folder (your home f
 
 > Install the Control Tower kit from https://github.com/aouicher/control-tower-agentic into ~/control-tower-kit and follow its install skill.
 
+Or, from Claude Code, install it as a plugin and type its command:
+
+```
+/plugin marketplace add aouicher/control-tower-agentic
+/plugin install control-tower@control-tower
+/control-tower:install
+```
+
 Claude asks before downloading the kit. Then it asks:
 
 1. the language of your notes and reports (the rest of the install continues in it, and Claude translates the vault's templates, dashboards and pages into it; only folder names stay in English);
@@ -123,6 +131,8 @@ examples/    answers files and a fictional "Acme" sample
 tests/       standard-library unit tests, the end-to-end run and the real-CLI facts script
 tools/       scan-leaks.py (secret and language scanner)
 .claude/     the install skill (/install-control-tower)
+plugin/      the Claude Code plugin (/control-tower:install): downloads the kit, then runs the install skill
+.claude-plugin/  marketplace.json: this repository as a plugin marketplace
 ```
 
 ## How it works

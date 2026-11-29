@@ -1,0 +1,11 @@
+{
+  "name": "control-tower",
+  "description": "Installs the Control Tower kit: an Obsidian vault, Claude skills and scheduled reports for knowledge work.",
+  "author": {
+    "name": "control-tower-agentic contributors"
+  },
+  "homepage": "https://github.com/aouicher/control-tower-agentic",
+  "repository": "https://github.com/aouicher/control-tower-agentic",
+  "license": "MIT",
+  "keywords": ["obsidian", "productivity", "reports", "vault"]
+}
