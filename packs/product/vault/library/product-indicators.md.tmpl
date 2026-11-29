@@ -1,0 +1,27 @@
+---
+title: "Product indicators"
+date: 2026-01-01
+tags: [indicators]
+type: resource
+status: active
+---
+
+# Product indicators
+
+The editable list of indicators the `product-weekly` and `feedback-digest` jobs read, next to the metrics named in your PRDs. Fill one row per indicator, or give the address of the dashboard that holds them. Replace every `<...>` placeholder; a job that finds only placeholders reads the PRD metrics alone and says so.
+
+Dashboard (optional): `<address of the analytics dashboard>`
+
+## 📊 Indicators
+
+| Indicator | Definition (event, property, filter) | Count | Segment | Notes |
+|---|---|---|---|---|
+| `<indicator-a>` | `<event or metric, with its filters>` | `uniques` or `totals` | `<segment or all>` | `<expected range, known gap>` |
+| `<indicator-b>` | `<event or metric, with its filters>` | `uniques` | `<segment or all>` | `<none>` |
+
+## 🧭 How the jobs read them
+
+- Weeks are Monday to Friday, this week against the previous one, the same days on both sides: never a full week against a partial one.
+- Uniques are counted over the whole week (one user once per week), never the sum of daily uniques.
+- Each indicator is queried by its definition and its exact dates. Never pass a saved chart's `chartId` to a query: a saved chart imposes its own period and the weeks stop being comparable.
+- Say "sampled" next to a sampled figure, and "no data" when a figure cannot be read: never estimate it.

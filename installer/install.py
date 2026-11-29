@@ -88,6 +88,7 @@ def system_timezone():
 
 
 OWNER = ('owner_name', 'owner_handle', 'timezone')
+REPOSITORY = re.compile(r'(?![.-])[A-Za-z0-9_.-]+/(?![.-])[A-Za-z0-9_.-]+')  # a code repository, as `gh -R` takes it
 
 
 def default_answers(detect=True):
@@ -170,6 +171,9 @@ def validate(answers, repo=REPO):
             errors.append(f'answers: job_permissions "{jid}" must be a list of rules')
             continue
         errors += [f'answers: job_permissions "{jid}": "{r}": {p}' for r in rules for p in [permission_problem(r)] if p]
+    repos = answers.get('repositories', [])
+    if not isinstance(repos, list) or len(repos) > 100 or len(set(repos)) != len(repos) or not all(isinstance(r, str) and REPOSITORY.fullmatch(r) for r in repos):
+        errors.append('answers: "repositories" must be a list of at most 100 different "owner/repo" names, for example ["acme/shop"]')
     errors += [f'answers: {p}' for p in server_answer_problems(answers, CAPABILITIES) + my_job_problems(answers, CAPABILITIES)]
     commands = answers.get('commands') or {}
     if not isinstance(commands, dict):
