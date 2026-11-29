@@ -1,5 +1,7 @@
 # Using it every day
 
+Every command and request, in one list: [What you can do](everyday-actions.md). In the vault, say **help** to see what yours can do.
+
 Installing takes ten minutes. This page is about everything after that: what to do in the morning, during the day and on Friday, with real examples for each profile.
 
 ## The two windows you use
