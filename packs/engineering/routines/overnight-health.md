@@ -27,7 +27,7 @@ Scheduled routine "overnight-health" for {{ct.owner_name}}. Nobody answers quest
 
 Purpose: this routine never queries production and never judges service health. It only reports what is MISSING: services the local service-health job did not cover today. The service states themselves live in cockpit/pulse.md and the health report, written by that job.
 
-1. Get today's date and time in {{ct.timezone}}.
+1. Get today's date and time with `TZ={{ct.timezone}} date "+%F %H:%M"`.
 2. Read journal/reports/health/<today>-health.md, library/services.md and cockpit/pulse.md (read only: never edit pulse.md). If the expected report is missing or older than today, the local vault was not synced: say so, and continue with what exists.
 3. If health-<today>.md does not exist, every service is a gap: "no service-health report today (job did not run, or the vault was not synced)".
 4. If it exists, list the services of library/services.md that have no row in its coverage table, rows with 0 records scanned, and service blocks in pulse.md whose 🕐 line is older than today.

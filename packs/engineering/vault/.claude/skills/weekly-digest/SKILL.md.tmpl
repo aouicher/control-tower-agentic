@@ -12,7 +12,7 @@ Output: `journal/reports/delivery/<Monday YYYY-MM-DD>-delivery.md`, a refreshed 
 
 If the prompt has a `## Run context`, take dates and times from it and do not run `date`; otherwise get them as below.
 
-1. Get the ISO week (`date +%G-W%V`, or the argument) and its Monday to Sunday dates, in the user's timezone.
+1. Get the ISO week (`TZ={{ct.timezone}} date +%G-W%V`, or the argument) and its Monday to Sunday dates.
 2. Read the previous delivery report, the latest in `journal/reports/delivery/` (for trends), and the notes in `team/` of `type: team`: their `tracker` property gives the issue key prefixes per {{ct.team}}.
 3. **Merged PRs** (capability `code`, see `.claude/adapters/code.md`): for each repository, list PRs merged in the week with an explicit limit of at least 100. If the result length equals the limit, split the window by day until each query returns fewer items. Attribute each PR to {{ct.a_team}} through the key prefix in its title or branch; the rest is "unattributed".
 4. **Stale open PRs**: open PRs older than 7 days, with an explicit limit, listed by age.

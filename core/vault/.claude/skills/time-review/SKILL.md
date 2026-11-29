@@ -10,7 +10,7 @@ argument-hint: "[YYYY-Www]"
 
 If the prompt has a `## Run context`, take dates and times from it and do not run `date`; otherwise get them as below.
 
-1. Get the ISO week with `date +%G-W%V` (or use the argument) and the Monday to Sunday dates. Default: the current week up to today; on a Monday, the week that just ended.
+1. Get the ISO week with `TZ={{ct.timezone}} date +%G-W%V` (or use the argument) and the Monday to Sunday dates. Default: the current week up to today; on a Monday, the week that just ended.
 2. Read the calendar with the calendar tool configured for this vault (e.g. a Google Calendar MCP server), primary calendar, timezone `{{ct.timezone}}`, accepted or no-response events only; skip all-day and declined events. If no calendar tool is configured, say so, stop, and suggest configuring one. Write nothing.
 3. Classify each event into ONE category from its title and attendees.
    - If `library/calendar-categories.md` exists, it defines the categories and overrides the defaults.
@@ -23,7 +23,7 @@ If the prompt has a `## Run context`, take dates and times from it and do not ru
 ## Presentation
 
 Follow section 6 (page style) of the vault `CLAUDE.md`. Layout:
-- `# ⏱️ Time <YYYY-Www>`, then `🕐 Generated on DD/MM/YYYY at HH:MM` (real time from `date "+%d/%m/%Y at %H:%M"`);
+- `# ⏱️ Time <YYYY-Www>`, then `🕐 Generated on DD/MM/YYYY at HH:MM` (real time from `TZ={{ct.timezone}} date "+%d/%m/%Y at %H:%M"`);
 - `> [!summary] Summary` with a status icon 🟢 🟠 🔴: total meeting hours, share of the week, the main observation (3 bullets max);
 - `## 📊 Breakdown`: table `| Category | Hours | % | Change |`, change versus the previous report in `journal/reports/time/` (the latest by its date) when present (▲ ▼ ▬);
 - `## 📅 By day`: table day by category, flag days with more than 6 h of meetings with 🔴;

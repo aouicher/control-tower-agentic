@@ -134,6 +134,18 @@ class NoDateOrLsInJobsTests(unittest.TestCase):
                 self.assertLess(text.index(RULE), m.start(), 'the rule comes before the first date command')
         self.assertGreaterEqual(found, 10)
 
+    def test_every_date_command_in_skills_and_routines_uses_the_configured_timezone(self):
+        found = 0
+        for path in (shipped('core/vault/.claude/skills/*/SKILL.md') + shipped('packs/*/vault/.claude/skills/*/SKILL.md*')
+                     + shipped('core/vault/CLAUDE.md.tmpl') + shipped('packs/*/vault/.claude/rules/*') + shipped('packs/*/routines/*.md')):
+            for m in DATE_OR_LS.finditer(open(path, encoding='utf-8').read()):
+                if 'date' not in m.group(0):
+                    continue
+                found += 1
+                with self.subTest(path=os.path.relpath(path, ROOT), command=m.group(0)):  # cloud routines run in UTC
+                    self.assertEqual(m.group(1), 'TZ={{ct.timezone}} ', 'write the command as `TZ={{ct.timezone}} date ...`')
+        self.assertGreaterEqual(found, 20)
+
     def test_a_skill_named_by_a_job_prompt_follows_the_rule(self):
         named = 0
         for path in shipped('packs/*/jobs/*/prompt.md.tmpl') + shipped('core/jobs/*/prompt.md.tmpl'):
