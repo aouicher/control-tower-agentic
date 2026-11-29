@@ -327,8 +327,8 @@ class AdapterTests(unittest.TestCase):
         for marker in ('inbox', 'follow-ups'):
             self.assertIn(f'<!-- {marker} -->', page)
             self.assertIn(f'<!-- /{marker} -->', page)
-        for job, days, output in (('inbox-brief', 'mon-fri', 'journal/reports/YYYY-MM-DD-inbox.md'),
-                                  ('mail-follow-ups', 'fri', 'journal/reports/YYYY-MM-DD-mail-follow-ups.md')):
+        for job, days, output in (('inbox-brief', 'mon-fri', 'journal/reports/inbox/YYYY-MM-DD-inbox.md'),
+                                  ('mail-follow-ups', 'fri', 'journal/reports/mail-follow-ups/YYYY-MM-DD-mail-follow-ups.md')):
             with self.subTest(job=job):
                 meta = json.load(open(os.path.join(PACKS_DIR, 'email', 'jobs', job, 'job.json'), encoding='utf-8'))
                 self.assertEqual((meta['capabilities'], meta['schedule']['days']), ({'required': ['email'], 'optional': []}, days))
@@ -381,7 +381,8 @@ class AdapterTests(unittest.TestCase):
 
 
 class DatedNamesTests(unittest.TestCase):
-    """A dated note's file name starts with its date, so a folder of meetings or reports sorts by date."""
+    """A dated note's file name starts with its date, so a folder of meetings or reports sorts by date; each kind of report
+    has its own folder, `journal/reports/<kind>/YYYY-MM-DD-<kind>.md`."""
     def texts(self):
         for top in ('core', 'packs', 'docs'):
             for root, _, names in os.walk(os.path.join(ROOT, top)):
@@ -401,7 +402,17 @@ class DatedNamesTests(unittest.TestCase):
             if rel.endswith('job.json'):
                 for out in json.loads(text).get('outputs', []):
                     if out.startswith('journal/reports/'):
-                        self.assertTrue(out.startswith('journal/reports/YYYY-MM-DD-'), f'{rel}: {out}')
+                        self.assertRegex(out, r'^journal/reports/([a-z0-9][a-z0-9-]*)/YYYY-MM-DD-\1\.md$', f'{rel}: {out}')
+
+    def test_every_report_lives_in_the_folder_of_its_kind(self):
+        flat = re.compile(r'journal/reports/(YYYY|<(?!kind>)|\?|\{|[a-z0-9-]+-<[^>/]*>\.md|[a-z0-9-]+\.md)')
+        named = re.compile(r'journal/reports/([a-z0-9][a-z0-9-]*)/(?:YYYY-MM-DD|<Monday YYYY-MM-DD>|<date>|<today>|<YYYY-MM-DD>)-([a-z0-9-]+)\.md')
+        for rel, text in self.texts():
+            with self.subTest(rel):
+                self.assertEqual(flat.findall(text), [], 'a report is written in journal/reports/<kind>/, never at the top')
+                self.assertNotIn('????-??-??', text, 'the previous report is the latest file in the folder of its kind')
+                for folder, kind in named.findall(text):
+                    self.assertEqual(folder, kind, f'{rel}: journal/reports/{folder}/...-{kind}.md')
 
 
 if __name__ == '__main__':

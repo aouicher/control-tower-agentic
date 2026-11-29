@@ -185,5 +185,6 @@ def run(args, home):
         sys.stderr.write(r.stderr + (f"the kit's folder could not be put back ({why}): the next check shows the update as pending\n" if why else ''))
         return r.returncode
     changed = sorted(f for f, text in routine_prompts(home).items() if prompts.get(f) != text)
-    print(json.dumps({'moved': moved, 'kept': new_files(updates, before), 'routines_changed': changed}, indent=2))
+    print(json.dumps({'moved': moved, 'kept': new_files(updates, before), 'routines_changed': changed,
+                      'reports': [line for line in r.stdout.splitlines() if line.startswith('report ')]}, indent=2))
     return 0

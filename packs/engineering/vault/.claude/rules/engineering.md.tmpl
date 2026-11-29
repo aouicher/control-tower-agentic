@@ -10,8 +10,8 @@ These rules add to `CLAUDE.md`; they never replace it. Vocabulary: a team is sho
 | {{ct.Workstream}} note | `work/workstreams/<{{ct.team}}-slug>/` | `tracker` holds issue keys or epic links |
 | {{ct.Risk}} note (post-incident) | `work/risks/` | core `risk` template; one note per {{ct.risk}}; `risk_status` moves open, mitigated, closed |
 | Decision index | `work/decisions/` | `type: decision`; links to the ADR file in the repository |
-| Delivery report | `journal/reports/<Monday YYYY-MM-DD>-delivery.md` | `type: report`, `report_kind: delivery` |
-| Health and triage reports | `journal/reports/` | `report_kind: triage`, `health` or `debt` |
+| Delivery report | `journal/reports/delivery/<Monday YYYY-MM-DD>-delivery.md` | `type: report`, `report_kind: delivery` |
+| Health, triage and debt reports | `journal/reports/<kind>/` (`triage/`, `health/`, `debt/`) | `report_kind: triage`, `health` or `debt` |
 | Services list | `library/services.md` | the editable list read by the service-health job |
 
 ## Delivery counting rules
@@ -43,7 +43,7 @@ These rules add to `CLAUDE.md`; they never replace it. Vocabulary: a team is sho
 | New tasks, only with `#to-triage`, only for new important findings, in the report | Secrets, customer data, confidential questionnaire content |
 
 - Before proposing a task, unattended jobs search the vault with `grep` for open `#to-triage` tasks and other open tasks with the same action, and skip duplicates. They propose `#to-triage` tasks only for important new findings, at most 3 per run, in their report's `## ✅ Actions` section, and read the latest reports first to avoid repeating a finding already raised.
-- Before re-querying an external system, read the latest reports in `journal/reports/`: a finding already reported yesterday is not new.
+- Before re-querying an external system, read the latest report of its kind in `journal/reports/<kind>/`: a finding already reported yesterday is not new.
 - Free text in frontmatter is always in double quotes.
 
 ## Log and error investigation rules

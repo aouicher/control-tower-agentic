@@ -29,7 +29,7 @@ start my day
 
 ### Morning (5 minutes)
 
-1. **Open `cockpit.md` in Obsidian.** Overnight jobs and routines have already written their reports in `journal/reports/`, and the cockpit shows what is overdue, what is due today, and your projects with their status (🟢🟠🔴).
+1. **Open `cockpit.md` in Obsidian.** Overnight jobs and routines have already written their reports in `journal/reports/` (one folder per kind of report), and the cockpit shows what is overdue, what is due today, and your projects with their status (🟢🟠🔴).
 2. **In Claude Code, run `/today`.** It creates today's daily note (agenda and focus) and rewrites `cockpit/today.md`, a page only `/today` writes:
 
    ```text
@@ -123,7 +123,7 @@ A report always says when data was missing ("not verified", "at least N (truncat
 
 ### A report of your own
 
-In Claude, in your vault, say what you want done on its own, for example "every morning, sum up my open tickets", or type `/control-tower` and choose "Automate a report". Claude asks what it should do and where the data comes from (your notes, your connected tools), writes it as a skill of your vault, lets you try it, then asks when it should run. Each run writes `journal/reports/<date>-my-<name>.md`. A report that reads a claude.ai connector (Google Drive, for example) runs on claude.ai as a cloud routine, which you create when Claude offers it. To move, stop or remove a report later, ask `/control-tower` to change your setup.
+In Claude, in your vault, say what you want done on its own, for example "every morning, sum up my open tickets", or type `/control-tower` and choose "Automate a report". Claude asks what it should do and where the data comes from (your notes, your connected tools), writes it as a skill of your vault, lets you try it, then asks when it should run. Each run writes `journal/reports/my-<name>/<date>-my-<name>.md`. A report that reads a claude.ai connector (Google Drive, for example) runs on claude.ai as a cloud routine, which you create when Claude offers it. To move, stop or remove a report later, ask `/control-tower` to change your setup.
 
 ## A week by profile
 

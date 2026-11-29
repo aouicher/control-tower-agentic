@@ -58,7 +58,7 @@ Each profile adds its own commands. A vault has those of the profiles you chose.
 
 ## Your reports
 
-Reports run on their own, at the days and times shown by "check my setup", and write into `journal/reports/`. Their short summaries are on the cockpit. You can also say "run the triage now", "move the triage to 9:00" or "stop the debt review".
+Reports run on their own, at the days and times shown by "check my setup", and write into `journal/reports/`, one folder per kind of report. Their short summaries are on the cockpit. You can also say "run the triage now", "move the triage to 9:00" or "stop the debt review".
 
 ## Looking after the kit
 

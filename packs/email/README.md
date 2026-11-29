@@ -6,8 +6,8 @@ For anyone whose work arrives by email. Add it next to your profile (engineering
 
 | Piece | What it does |
 |---|---|
-| Job `inbox-brief` | Weekdays 07:45: the threads received since the previous working day that need you, most urgent first, with proposed `#to-triage` tasks (`journal/reports/YYYY-MM-DD-inbox.md`) |
-| Job `mail-follow-ups` | Fridays 15:30: threads waiting on you, and threads where you wait for an answer, over the last 14 days (`journal/reports/<Monday>-mail-follow-ups.md`) |
+| Job `inbox-brief` | Weekdays 07:45: the threads received since the previous working day that need you, most urgent first, with proposed `#to-triage` tasks (`journal/reports/inbox/YYYY-MM-DD-inbox.md`) |
+| Job `mail-follow-ups` | Fridays 15:30: threads waiting on you, and threads where you wait for an answer, over the last 14 days (`journal/reports/mail-follow-ups/<Monday>-mail-follow-ups.md`) |
 | Cockpit page | `cockpit/mail.md`, shown on the cockpit: one block per job |
 
 ## Tools it needs
@@ -21,5 +21,5 @@ The reports only read your mail: they never send, reply, forward, draft, label, 
 ## Day 1
 
 1. In the vault, say "add the email profile" to `/control-tower`, then connect Gmail.
-2. Run `inbox-brief` once from `/control-tower` and read `journal/reports/<today>-inbox.md`.
+2. Run `inbox-brief` once from `/control-tower` and read `journal/reports/inbox/<today>-inbox.md`.
 3. Move the tasks you agree with out of `#to-triage`.

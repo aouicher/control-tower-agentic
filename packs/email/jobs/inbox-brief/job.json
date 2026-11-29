@@ -14,7 +14,7 @@
     "optional": []
   },
   "outputs": [
-    "journal/reports/YYYY-MM-DD-inbox.md",
+    "journal/reports/inbox/YYYY-MM-DD-inbox.md",
     "cockpit/mail.md"
   ],
   "permissions": {

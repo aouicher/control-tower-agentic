@@ -16,7 +16,7 @@
     ]
   },
   "outputs": [
-    "journal/reports/YYYY-MM-DD-feedback-digest.md"
+    "journal/reports/feedback-digest/YYYY-MM-DD-feedback-digest.md"
   ],
   "permissions": {
     "allow": [],

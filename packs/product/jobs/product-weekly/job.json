@@ -16,7 +16,7 @@
     ]
   },
   "outputs": [
-    "journal/reports/YYYY-MM-DD-product-weekly.md"
+    "journal/reports/product-weekly/YYYY-MM-DD-product-weekly.md"
   ],
   "permissions": {
     "allow": [],

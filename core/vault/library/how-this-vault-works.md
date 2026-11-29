@@ -43,7 +43,7 @@ Syntax: `- [ ] Task text @{{ct.owner_handle}} 📅 YYYY-MM-DD`.
 ## 📅 Rhythm
 - **Daily**: read [[today]] in the cockpit, clear overdue tasks, triage `#to-triage` items, empty `_inbox/` when asked.
 - **Weekly**: run the weekly review, update `rag`, `blocker` and `next_step` on active notes, check [[commitments]] and [[overview]].
-- **Monthly**: review open decisions, {{ct.risks}} and trends in `journal/reports/`.
+- **Monthly**: review open decisions, {{ct.risks}} and trends in `journal/reports/`, one folder per kind of report.
 
 ## 🚦 Rules of the road
 - Free text in frontmatter always goes in double quotes.

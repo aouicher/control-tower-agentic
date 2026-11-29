@@ -16,7 +16,7 @@
     ]
   },
   "outputs": [
-    "journal/reports/YYYY-MM-DD-delivery.md",
+    "journal/reports/delivery/YYYY-MM-DD-delivery.md",
     "cockpit/delivery.md"
   ],
   "permissions": {

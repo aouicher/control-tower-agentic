@@ -17,7 +17,7 @@ If the prompt has a `## Run context`, take dates and times from it and do not ru
 3. Extract from `work/` and `team/`:
    - **Done**: `- [x]` tasks whose `✅ YYYY-MM-DD` date (added by the Tasks plugin) falls inside Monday to Sunday, grouped by note.
    - **Not done (carried over)**: open `- [ ]` tasks with a due date before the end of the week, overdue first, grouped by note.
-   - **Trends and signals**: {{ct.workstreams}} and projects that are red or blocked, {{ct.teams}} with `rag: amber|red`, open {{ct.risks}} with high severity, recurring blockers, tasks carried over several weeks, notes that absorbed most of the work, active projects with no activity. Use the latest report in `journal/reports/` when one exists.
+   - **Trends and signals**: {{ct.workstreams}} and projects that are red or blocked, {{ct.teams}} with `rag: amber|red`, open {{ct.risks}} with high severity, recurring blockers, tasks carried over several weeks, notes that absorbed most of the work, active projects with no activity. Use the latest report of each kind in `journal/reports/<kind>/` when one exists.
 4. **Duplicates to tidy**: run `python3 _system/tools/duplicate-tasks.py` (read-only). For each group, decide whether it is a real duplicate (same action in two notes) or a false positive (same wording, different subject).
    - For real duplicates, PROPOSE which note keeps the task (the project, area, {{ct.team}} or {{ct.risk}} note, never a report or a meeting note) and which copies become `- [-]` with a pointer.
    - Do NOT change any task without the user's confirmation. If the script is missing, say so and skip.

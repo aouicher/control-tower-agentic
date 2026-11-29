@@ -16,7 +16,7 @@
     ]
   },
   "outputs": [
-    "journal/reports/YYYY-MM-DD-triage.md"
+    "journal/reports/triage/YYYY-MM-DD-triage.md"
   ],
   "permissions": {
     "allow": [],
