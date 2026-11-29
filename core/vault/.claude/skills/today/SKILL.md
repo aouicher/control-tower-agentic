@@ -20,9 +20,9 @@ If the argument is `refresh`, do only this, then stop (do not run the steps belo
 
 ## Steps
 
-1. Get the date with `date +%F` (or use the argument) and the year with `date +%Y`. Create the year folder if it is missing.
+1. Get the date with `TZ={{ct.timezone}} date +%F` (or use the argument) and the year with `TZ={{ct.timezone}} date +%Y`. Create the year folder if it is missing.
 2. If the daily note exists, read it and summarise it in one line. Otherwise build it from `_system/templates/daily.md`: replace the Obsidian `{{date:...}}` placeholders with real values, the heading is the weekday and full date.
-3. Collect open tasks: `grep -rn "^- \[ \]" work team` (never `journal/daily/`). Keep those due today or earlier, overdue first, as the candidates for the day. Count the tasks that carry `#to-triage`.
+3. Collect open tasks: `grep -rnE "^[[:space:]>]*[-*+] \[ \]" work team` (never `journal/daily/`). Keep those due today or earlier, overdue first, as the candidates for the day. Count the tasks that carry `#to-triage`.
 4. Collect priority signals from notes with `status: active`:
    - `work/` notes of type `project` or `workstream` with `rag: red|amber` or a non-empty `blocker`;
    - `work/risks/` notes with `risk_status: open` and `severity: high|critical`;
@@ -47,7 +47,7 @@ If the argument is `refresh`, do only this, then stop (do not run the steps belo
 Follow section 6 (page style) of the vault `CLAUDE.md`. Two pages, same content.
 
 **`cockpit/today.md`** (body after the frontmatter):
-- right under the title: `🕐 Updated on DD/MM/YYYY at HH:MM`, real time from `date "+%d/%m/%Y at %H:%M"`;
+- right under the title: `🕐 Updated on DD/MM/YYYY at HH:MM`, real time from `TZ={{ct.timezone}} date "+%d/%m/%Y at %H:%M"`;
 - `> [!summary] Priorities of the day`: 3 numbered lines, each ending with a wikilink;
 - `## 📅 Agenda`: table `| Time | Meeting | Topic / preparation |` (topics and people as wikilinks), in this order: all-day events first, then the event in progress, then the events still to come in time order. When the target date is today:
   - an event in progress stays in the table, with ` (in progress)` right after the meeting title (always this exact wording);

@@ -17,11 +17,12 @@ import os
 import re
 import sys
 
-SKIP = re.compile(r'(^|/)(\.obsidian|\.claude|_system|journal/daily)(/|$)')
+SKIP = re.compile(r'(^|/)(\.obsidian|\.claude|\.trash|\.git|_system|journal/daily)(/|$)')
 STOP = set(
     'the a an and or of to in on at for with without by from is are be been it this that '
     'as not no but if then than so up out into over per via me my we our you your'.split()
 )
+TASK = re.compile(r'[\s>]*[-*+] \[ \]\s*(\S.*)')  # '- [ ]', '* [ ]', '+ [ ]', also indented or quoted (callouts)
 IDS = re.compile(r'\b[A-Z][A-Z0-9]+-\d+\b|#\d{3,6}\b')
 
 
@@ -41,9 +42,9 @@ def collect(root):
             if not x.endswith('.md') or x == 'CLAUDE.md':
                 continue
             p = x if rel == '.' else os.path.join(rel, x)
-            with open(os.path.join(r, x), encoding='utf-8') as fh:
+            with open(os.path.join(r, x), encoding='utf-8-sig', errors='replace') as fh:
                 for i, line in enumerate(fh, 1):
-                    m = re.match(r'\s*- \[ \]\s*(\S.*)', line)
+                    m = TASK.match(line)
                     if m:
                         txt = m.group(1).strip()
                         tasks.append((p, i, txt, tokens(txt), set(IDS.findall(txt))))
