@@ -109,7 +109,7 @@ class GuardTests(unittest.TestCase):
         for text in ('[thread](https://mail.google.com/mail/u/0/#inbox/1)', '![[2026-11-30-inbox]]', '![chart](assets/chart.png)',
                      '<!-- inbox -->', '- [ ] Reply to Ana @me #to-triage', 'line one<br>line two', 'latency <200 ms',
                      '| 🔴 | api | TypeError at <anonymous> | 12 |', '- Sonar: Replace this List<String> by a Set', 'error: Expected <EOF> but found x',
-                     '`at <anonymous>`', 'p95 < threshold', 'Ana <ana@example.com>'):
+                     '`at <anonymous>`', 'p95 < threshold', 'Ana <ana@example.com>', "l'URL (item 1818870446)", 'the url (see below) is wrong'):
             with self.subTest(text=text):
                 self.assertIsNone(write('Write', content=text))
 
