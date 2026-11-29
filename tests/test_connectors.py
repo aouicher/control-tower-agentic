@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'installer'))
 sys.path.insert(0, os.path.join(ROOT, 'scheduler'))
 sys.path.insert(0, os.path.join(ROOT, 'tests'))
+import configure  # noqa: E402
 import guard  # noqa: E402
 import install  # noqa: E402
 import run_job  # noqa: E402
@@ -240,9 +241,10 @@ class ConfigureTests(VaultCase):
         self.assertEqual(sorted(got['items']), READS)
         self.assertEqual(got['never'], ['mcp__claude_ai_Gmail__send_message'])
 
-    def probe(self, denied=(), result=True, ok=True):
+    def probe(self, denied=(), result=True, ok=True, call=True, subtype='success'):
         """configure.py probe --connector Gmail with a fake Claude that finds READS and list_drafts with ToolSearch and calls what
-        it is allowed (refused when in `denied`; its result an error unless `ok`); each run's allow list is kept in self.runs."""
+        it is allowed unless not `call` (refused when in `denied`; its result an error unless `ok`, and a result message at the end
+        unless not `result`, ending as `subtype`); each run's allow list is kept in self.runs."""
         fake, self.runs = os.path.join(self._tmp.name, 'fake-claude'), os.path.join(self._tmp.name, 'runs')
         found = READS + ['mcp__claude_ai_Gmail__list_drafts']
         lines = [{'type': 'system', 'subtype': 'init', 'mcp_servers': [], 'tools': ['Read']},
@@ -258,12 +260,13 @@ with open({self.runs!r}, 'a') as fh:
     fh.write(json.dumps({{'perms': perms, 'strict': '--strict-mcp-config' in argv, 'prompt': argv[1]}}) + '\\n')
 for line in {lines!r}:
     print(json.dumps(line))
-for i, t in enumerate(perms['allow']):
+for i, t in enumerate(perms['allow'] if {call!r} else []):
     print(json.dumps({{'type': 'assistant', 'message': {{'content': [{{'type': 'tool_use', 'id': f'u{{i}}', 'name': t, 'input': {{}}}}]}}}}))
     if t not in {list(denied)!r}:
-        print(json.dumps({{'type': 'user', 'message': {{'content': [{{'type': 'tool_result', 'tool_use_id': f'u{{i}}', 'is_error': {not ok!r}}}]}}}}))
+        print(json.dumps({{'type': 'user', 'message': {{'content': [{{'type': 'tool_result', 'tool_use_id': f'u{{i}}', 'is_error': {not ok!r},
+                                                         'content': [{{'type': 'text', 'text': 'Insufficient  scope:\\nrequired'}}]}}]}}}}))
 if {result!r}:
-    print(json.dumps({{'type': 'result', 'permission_denials': [{{'tool_name': t, 'tool_use_id': f'u{{i}}'}} for i, t in enumerate(perms['allow'])
+    print(json.dumps({{'type': 'result', 'subtype': {subtype!r}, 'num_turns': 5, 'permission_denials': [{{'tool_name': t, 'tool_use_id': f'u{{i}}'}} for i, t in enumerate(perms['allow'])
                                                              if t in {list(denied)!r}]}}))
 """)
         os.chmod(fake, 0o755)
@@ -286,9 +289,34 @@ if {result!r}:
         self.assertIn('Read', call['perms']['deny'], 'a probe reads no file')
 
     def test_connected_only_on_proof_that_the_call_ran(self):
-        for kw, why in (({'result': False}, 'no result message'), ({'ok': False}, 'the call failed')):
+        for kw, why in (({'result': False}, 'the run ended without a result message'),
+                        ({'ok': False, 'result': False}, 'the run ended without a result message; its call said: Insufficient scope: required'),
+                        ({'call': False}, 'the tool was never called'),
+                        ({'call': False, 'subtype': 'error_max_turns'}, 'the run reached its 5 turns before the call'),
+                        ({'call': False, 'subtype': 'error_during_execution'}, 'the run ended with error_during_execution before the call'),
+                        ({'denied': [READS[2]], 'result': False}, 'the tool was called but its result never came back')):
             with self.subTest(why):
-                self.assertEqual(json.loads(self.probe(**kw).stdout)['Gmail']['status'], 'call not checked')
+                got = json.loads(self.probe(**kw).stdout)['Gmail']
+                self.assertEqual((got['status'], got['why']), ('call not checked', why))
+
+    def test_a_failed_call_says_what_the_connector_answered(self):
+        got = json.loads(self.probe(ok=False).stdout)['Gmail']
+        self.assertEqual((got['status'], got['why']), ('call failed', 'Insufficient scope: required'))
+        r = self.add_gmail()
+        self.assertEqual(r.returncode, 2)
+        self.assertIn('call failed (Insufficient scope: required)', r.stderr)
+
+    def test_a_tool_result_is_read_as_one_printable_line_whatever_its_shape(self):
+        for content, text in (('a\x1b[31mred\n', 'a [31mred'), ([{'type': 'text', 'text': None}], 'an error with no text'),
+                              (True, 'an error with no text'), (None, 'an error with no text'), ('x' * 400, 'x' * 300)):
+            with self.subTest(content=content):
+                self.assertEqual(configure.result_text({'content': content}), text)
+
+    def test_the_call_run_can_load_a_deferred_tool(self):
+        self.probe()
+        call = self.runs_made()[1]
+        self.assertIn('ToolSearch', call['prompt'])
+        self.assertNotIn('ToolSearch', call['perms']['deny'])
 
     def test_a_connector_claude_code_refuses_serves_only_cloud_reports(self):
         r = self.probe(denied=[READS[2]])
@@ -325,7 +353,8 @@ if {result!r}:
         self.assertEqual(doctor()['connector Gmail']['level'], 'ok')
         for seen in ({}, {'Gmail': {'status': 'needs-auth', 'tools': []}}, {'Gmail': {'status': 'connected', 'tools': READS}},
                      {'Gmail': {'status': 'connected', 'tools': READS[:1], 'checked': READS[0]}},
-                     {'Gmail': {'status': 'refused by Claude Code', 'tools': READS, 'checked': READS[2]}}):
+                     {'Gmail': {'status': 'refused by Claude Code', 'tools': READS, 'checked': READS[2]}},
+                     {'Gmail': {'status': 'call failed', 'tools': READS, 'checked': READS[2], 'why': 'Insufficient scope'}}):
             with self.subTest(seen=seen):
                 self.probe_connectors(seen)
                 self.assertEqual(doctor()['connector Gmail']['level'], 'warn')

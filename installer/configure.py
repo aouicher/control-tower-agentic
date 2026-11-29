@@ -727,12 +727,41 @@ def probe_run(claude, vault, prompt, servers, strict, turns=1, allow=()):
             continue
     msgs = [m for m in msgs if isinstance(m, dict)]
     init = next((m for m in msgs if m.get('type') == 'system' and m.get('subtype') == 'init'), None)
-    return init, msgs, None if init else f'{claude} did not report what it sees: {r.stderr.strip()[-300:]}'
+    return init, msgs, None if init else f'{claude} did not report what it sees: {one_line(r.stderr.strip()[-300:])}'
 
 
 def content_items(msgs, kind):
     """The content blocks of one kind (tool_use, tool_result) in a run's messages."""
     return [c for m in msgs if isinstance(m.get('message'), dict) for c in m['message'].get('content') or [] if isinstance(c, dict) and c.get('type') == kind]
+
+
+def one_line(text, limit=300):
+    """Untrusted text (a connector's answer, Claude's stderr) on one printable line, cut to `limit` characters."""
+    return ' '.join(''.join(ch if ch.isprintable() else ' ' for ch in str(text)).split())[:limit]
+
+
+def result_text(item):
+    """What a tool result says, on one line."""
+    body = item.get('content')
+    parts = [body] if isinstance(body, str) else [str(b.get('text') or '') for b in body if isinstance(b, dict)] if isinstance(body, list) else []
+    return one_line(' '.join(parts)) or 'an error with no text'
+
+
+def unchecked(failed_run, result, ids, got):
+    """Why a probe has no proof of a connector's call (`ids`, its results `got`): the run failed or ended early, or the call
+    never happened or never came back."""
+    if failed_run:
+        return failed_run
+    if ids and not got:
+        return 'the tool was called but its result never came back'
+    if not result:
+        error = next((c for c in got if c.get('is_error')), None)
+        return 'the run ended without a result message' + (f'; its call said: {result_text(error)}' if error else '')
+    if result.get('subtype') == 'error_max_turns':
+        return f"the run reached its {result.get('num_turns', 'last')} turns before the call"
+    if result.get('subtype') not in (None, 'success'):
+        return f"the run ended with {one_line(result['subtype'], 60)} before the call"
+    return 'the tool was never called'
 
 
 def verb(tool):
@@ -767,19 +796,34 @@ def probe_connectors(args, data):
     status = {str(s.get('name')): str(s.get('status')) for s in init.get('mcp_servers') or [] if isinstance(s, dict)}
     out = {n: {'tools': sorted(t for t in found if mcp_server(t) == connector_server(n))} for n in names}
     calls = {n: call_candidate(out[n]['tools'], connector_deny(REPO, {'connector': n})) for n in names}
-    msgs, result = [], None
+    msgs, result, failed_run = [], None, None
     if any(calls.values()):
-        _, msgs, _ = probe_run(claude, args.vault, 'Call each of these tools once, with the fewest arguments it accepts (a short query '
-                                 'such as "test" where one is required): ' + ', '.join(t for t in calls.values() if t)
-                                 + '. Then reply with the single word DONE.', {}, strict=False, turns=2 * len(names) + 2,
-                                 allow=[t for t in calls.values() if t])
+        # per connector: ToolSearch (its tool may load after init), the call, a reply
+        _, msgs, failed_run = probe_run(claude, args.vault, 'Call each of these tools once, with the fewest arguments it accepts (a short '
+                                        'query such as "test" where one is required), first loading any tool not loaded yet with the '
+                                        'ToolSearch tool, its exact name as the query: ' + ', '.join(t for t in calls.values() if t)
+                                        + '. Then reply with the single word DONE.', {}, strict=False, turns=3 * len(names) + 2,
+                                        allow=[t for t in calls.values() if t])
         result = next((m for m in msgs if m.get('type') == 'result'), None)
     denied = {d.get('tool_use_id') for d in (result or {}).get('permission_denials') or [] if isinstance(d, dict)}
-    ran = {c.get('tool_use_id') for c in content_items(msgs, 'tool_result') if not c.get('is_error')} if result else set()
-    for n in names:  # connected only on proof: a result of its read tool's own call, with its rule
+    results = {c.get('tool_use_id'): c for c in content_items(msgs, 'tool_result')}
+    # connected or failed only on proof: a result of its read tool's own call, with its rule, in a run that finished (only the
+    # result message lists Claude Code's refusals, so an error without it may be one)
+    for n in names:
         tool, ids = calls[n], {c.get('id') for c in content_items(msgs, 'tool_use') if c.get('name') == calls[n]}
-        out[n]['status'] = (status.get(f'claude.ai {n}', 'not seen') if not out[n]['tools'] else 'read tools not found' if not tool
-                            else 'refused by Claude Code' if ids & denied else 'connected' if ids & ran else 'call not checked')
+        got = [results[i] for i in ids if i in results]
+        if not out[n]['tools']:
+            out[n]['status'] = status.get(f'claude.ai {n}', 'not seen')
+        elif not tool:
+            out[n]['status'] = 'read tools not found'
+        elif ids & denied:
+            out[n]['status'] = 'refused by Claude Code'
+        elif result and any(not c.get('is_error') for c in got):
+            out[n]['status'] = 'connected'
+        elif result and got:
+            out[n]['status'], out[n]['why'] = 'call failed', result_text(got[0])
+        else:
+            out[n]['status'], out[n]['why'] = 'call not checked', unchecked(failed_run, result, ids, got)
         out[n]['checked'] = tool
     path = os.path.join(ct_home(data), CONNECTORS_PROBE)
     merged = {**jload(path, {}), **out}  # read before the file is opened for writing
@@ -847,7 +891,8 @@ def probed(data, vault, server=None, connector=None):
     if status == 'refused by Claude Code':
         return seen, (f'Claude Code refuses {seen.get("checked")} in a report on this computer even with its rule: {name} can serve only '
                       'reports on claude.ai (add-connection --connector without --read-tools)')
-    return seen, (f'the probe saw {name} as {status}: run {again} once it works' if status else f'the probe has not seen {name}: run {again} first')
+    cause = f" ({seen['why']})" if seen.get('why') else ''
+    return seen, (f'the probe saw {name} as {status}{cause}: run {again} once it works' if status else f'the probe has not seen {name}: run {again} first')
 
 
 def cmd_choices(args):
