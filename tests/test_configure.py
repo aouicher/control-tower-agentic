@@ -328,7 +328,7 @@ class ProbeAndChoicesTests(unittest.TestCase):
                                            tools=init['tools'] + ['mcp__claude_ai_Gmail__search_threads']))
         self.assertEqual(seen['servers'], [{'name': 'facts', 'status': 'connected'}])
         self.assertEqual(seen['tools'], ['mcp__facts__create_fact', 'mcp__facts__get_fact'])
-        self.assertEqual(seen['connectors'], 1, 'claude.ai connectors are counted, not offered: jobs cannot use them')
+        self.assertEqual(seen['connectors'], 1, 'claude.ai connectors are counted, not offered: probe --connector checks them')
 
     def test_probe_runs_claude_in_the_job_mode_and_saves_what_it_saw(self):
         fake = os.path.join(self._tmp.name, 'fake-claude')

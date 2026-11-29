@@ -5,6 +5,7 @@
     "google mail"
   ],
   "access": "mcp",
+  "connector": "Gmail",
   "connect": "developer",
   "setup_url": "https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server",
   "install": [],
