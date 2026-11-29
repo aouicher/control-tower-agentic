@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tests'))
 import configure  # noqa: E402
 import guard  # noqa: E402
 import install  # noqa: E402
+import probe  # noqa: E402
 import run_job  # noqa: E402
 from plan import InstallError, connection_problem, connector_server, my_job_problems  # noqa: E402
 from test_my_jobs import VaultCase  # noqa: E402
@@ -310,7 +311,7 @@ if {result!r}:
         for content, text in (('a\x1b[31mred\n', 'a [31mred'), ([{'type': 'text', 'text': None}], 'an error with no text'),
                               (True, 'an error with no text'), (None, 'an error with no text'), ('x' * 400, 'x' * 300)):
             with self.subTest(content=content):
-                self.assertEqual(configure.result_text({'content': content}), text)
+                self.assertEqual(probe.result_text({'content': content}), text)
 
     def test_the_call_run_can_load_a_deferred_tool(self):
         self.probe()
