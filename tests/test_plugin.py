@@ -28,7 +28,8 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(meta['name'], 'install')
         self.assertEqual(meta['argument-hint'], kit_meta['argument-hint'])
         self.assertIn('<kit>/.claude/skills/install-control-tower/SKILL.md', text)
-        for needle in ('no other host, owner, repository name or path','never delete, move or overwrite', '"Cancel"'):
+        for needle in ('no other host, owner, repository name or path', 'never delete, move or overwrite', '"Cancel"',
+                       'not a linked worktree', '--path-format=absolute --git-dir --git-common-dir', '--show-toplevel'):
             self.assertIn(needle, text)
         self.assertIsNone(re.search(r'[àâäçéèêëîïôöùûüÿœ]', text, re.I), 'English only')
 
