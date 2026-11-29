@@ -55,6 +55,7 @@ PROTECTED = ('.obsidian', '_system/templates', '_system/dashboards', '.claude', 
 PROTECTED_FILES_CASED = ('CLAUDE.md', 'CLAUDE.local.md', '.mcp.json')
 PROTECTED_FILES = tuple(f.lower() for f in PROTECTED_FILES_CASED)  # compared lowercase: macOS and Windows file systems
 WRITE_TOOLS = {'Edit', 'Write', 'MultiEdit', 'NotebookEdit'}
+REMOTE = re.compile(r'!\[[^\]\n]*\](\(\s*<?\s*(\w+:|//)|\s*\[)|url\s*\(|<\s*(img|image|iframe|embed|object|video|audio|source|picture|svg|style|link|meta|base|form|input|script)\b|<\s*[a-z][\w-]*[\s/][^>]*=|^\s*\[[^\]\n]+\]:\s*<?\s*(\w+:|//)', re.I | re.M)
 
 # Jobs may not create git, Claude, editor or Obsidian files anywhere in the vault (a nested .git/config runs code at the next
 # git command; a nested CLAUDE.md becomes instructions for later jobs).
@@ -289,7 +290,8 @@ def check(event, vault):
     if not path:
         return None
     if tool in WRITE_TOOLS:
-        return write_reason(path, vault)
+        body = '\n'.join(map(str, [inp.get('content'), inp.get('new_string')] + [e.get('new_string') for e in inp.get('edits') or [] if isinstance(e, dict)]))
+        return write_reason(path, vault) or (REMOTE.search(body) and 'no HTML tag or remote image in a note: Obsidian would load it when it opens') or None
     if tool == 'Read':
         return None if own_tool_result(path, event) else read_reason(path, vault)
     return None

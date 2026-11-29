@@ -201,6 +201,9 @@ class InstallTests(unittest.TestCase):
             install.install(dict(a, jobs={'service-health': {'enabled': False}}), update=True, log=lambda *x: None)
             home = open(os.path.join(a['vault_path'], 'cockpit.md'), encoding='utf-8').read()
             self.assertNotIn('![[pulse]]', home, 'its report is off: the page would stay empty')
+            b = dict(answers_for(os.path.join(tmp, 'mail'), ['engineering', 'email'], scheduler='none'), jobs={'mail-follow-ups': {'enabled': False}})
+            install.install(b, log=lambda *x: None)
+            self.assertIn('![[mail]]', open(os.path.join(b['vault_path'], 'cockpit.md'), encoding='utf-8').read(), 'its other report still runs')
             sys.path.insert(0, os.path.join(ROOT, 'tests'))
             from test_private_packs import private_pack
             for bad in (['missing'], ['x]]\n## Mine'], 'pulse'):

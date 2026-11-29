@@ -1,0 +1,24 @@
+{
+  "id": "mail-follow-ups",
+  "name": "Mail follow-ups",
+  "description": "Friday list of the threads waiting on you and of those where you wait for an answer, with proposed tasks and a mail block on the cockpit.",
+  "schedule": {
+    "days": "fri",
+    "time": "15:30"
+  },
+  "model": "sonnet",
+  "capabilities": {
+    "required": [
+      "email"
+    ],
+    "optional": []
+  },
+  "outputs": [
+    "journal/reports/YYYY-MM-DD-mail-follow-ups.md",
+    "cockpit/mail.md"
+  ],
+  "permissions": {
+    "allow": [],
+    "deny": []
+  }
+}
