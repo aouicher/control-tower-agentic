@@ -165,6 +165,28 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertRegex(r.stdout, r'\b0 probable duplicate')
 
+    def test_duplicate_tasks_reads_every_task_form_and_skips_trash_and_git(self):
+        task = 'Renew the custody insurance policy ABC-42 @alex'
+        notes = {'work/a.md': f'- [ ] {task}\n', 'work/b.md': f'* [ ] {task}\n', 'work/c.md': f'> - [ ] {task}\n', 'work/f.md': f'\ufeff+ [ ] {task}\n',
+                 'work/done.md': f'- [x] {task}\n', '.github/g.md': f'- [ ] {task}\n',
+                 '.trash/d.md': f'- [ ] {task}\n', '.git/e.md': f'- [ ] {task}\n'}
+        with tempfile.TemporaryDirectory() as vault:
+            for rel, text in notes.items():
+                os.makedirs(os.path.join(vault, os.path.dirname(rel)), exist_ok=True)
+                with open(os.path.join(vault, rel), 'w', encoding='utf-8') as fh:
+                    fh.write(text)
+            with open(os.path.join(vault, 'work/latin1.md'), 'wb') as fh:
+                fh.write('- [ ] café note\n'.encode('latin-1'))
+            r = subprocess.run([sys.executable, os.path.join(self.vault, '_system/tools/duplicate-tasks.py'), vault],
+                               capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stdout, r'^6 open tasks analysed, 1 probable duplicate group')
+        for rel in ('work/a.md', 'work/b.md', 'work/c.md', 'work/f.md', '.github/g.md'):
+            self.assertIn(rel, r.stdout)
+        self.assertNotIn('.trash', r.stdout)
+        self.assertNotIn('.git/', r.stdout)
+        self.assertNotIn('done.md', r.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

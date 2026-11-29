@@ -15,9 +15,9 @@ import run_job  # noqa: E402
 
 PARIS = ZoneInfo('Europe/Paris')
 RULE = run_job.RUN_CONTEXT_RULE
-# a date or ls COMMAND, not the frontmatter key `date` (`date: YYYY-MM-DD`, `date` (today)): `date +%F`, `date "+..."`,
+# a date or ls COMMAND, not the frontmatter key `date` (`date: YYYY-MM-DD`, `date` (today)): `date +%F`, `TZ=<zone> date +%F`, `date "+..."`,
 # `date -v-7d`, "with `date`", "from `date`", "run date", `ls ...`, "with one ls"
-DATE_OR_LS = re.compile(r'`date [+\-"\']|(?<!not )(?<!never )\b(with|from) `date`|(?<!not )(?<!never )\brun `?(date|ls)\b'
+DATE_OR_LS = re.compile(r'`(TZ=\S+ )?date [+\-"\']|(?<!not )(?<!never )\b(with|from) `date`|(?<!not )(?<!never )\brun `?(date|ls)\b'
                         r'|`ls [^`]|\bwith one `?ls\b')
 
 
