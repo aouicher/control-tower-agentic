@@ -1,0 +1,22 @@
+{
+  "id": "email",
+  "name": "Email",
+  "audience": "Anyone whose work arrives by email, next to any other profile",
+  "summary": "Your inbox in the vault: a weekday morning brief of the threads that need you, a Friday list of the threads waiting on you or on others, and a mail block on the cockpit. Read only: nothing is ever sent, archived or marked.",
+  "skills": [],
+  "templates": [],
+  "dashboards": [],
+  "cockpit_pages": ["mail"],
+  "jobs": ["inbox-brief", "mail-follow-ups"],
+  "routines": [],
+  "capabilities": {
+    "required": ["email"],
+    "optional": ["docs"]
+  },
+  "questions": [
+    {"id": "email_tool", "ask": "Which email do you use?", "capability": "email",
+     "choices": ["gmail"]},
+    {"id": "docs_tool", "ask": "Where are your documents and wiki?", "capability": "docs",
+     "choices": ["notion", "none"]}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "inbox-brief",
+  "name": "Inbox brief",
+  "description": "Weekday brief of the email threads that need you since the previous working day, with proposed tasks and a mail block on the cockpit.",
+  "schedule": {
+    "days": "mon-fri",
+    "time": "07:45"
+  },
+  "model": "sonnet",
+  "capabilities": {
+    "required": [
+      "email"
+    ],
+    "optional": []
+  },
+  "outputs": [
+    "journal/reports/YYYY-MM-DD-inbox.md",
+    "cockpit/mail.md"
+  ],
+  "permissions": {
+    "allow": [],
+    "deny": []
+  }
+}
