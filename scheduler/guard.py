@@ -14,10 +14,12 @@ not allowed is refused). The guard is the second line: it refuses what no rule s
 Usage in a hook:  python3 guard.py --vault /path/to/vault
 """
 import argparse
+import collections
 import fnmatch
 import itertools
 import json
 import os
+import pathlib
 import re
 import shlex
 import sys
@@ -55,6 +57,7 @@ PROTECTED = ('.obsidian', '_system/templates', '_system/dashboards', '.claude', 
 PROTECTED_FILES_CASED = ('CLAUDE.md', 'CLAUDE.local.md', '.mcp.json')
 PROTECTED_FILES = tuple(f.lower() for f in PROTECTED_FILES_CASED)  # compared lowercase: macOS and Windows file systems
 WRITE_TOOLS = {'Edit', 'Write', 'MultiEdit', 'NotebookEdit'}
+TAG_REST = r'''(?:[^>"']|"[^"]*"|'[^']*')*(?:["'][\s\S]*)?'''  # a tag to its end, a quoted > included; an unclosed quote runs on
 REMOTE = re.compile(r'!\[[^\]\n]*\](\(\s*<?\s*(\w+:|//)|\s*\[)|url\s*\(|<\s*(img|image|iframe|embed|object|video|audio|source|picture|svg|style|link|meta|base|form|input|script)\b|<\s*[a-z][\w-]*[\s/][^>]*=|^\s*\[[^\]\n]+\]:\s*<?\s*(\w+:|//)', re.I | re.M)
 
 # Jobs may not create git, Claude, editor or Obsidian files anywhere in the vault (a nested .git/config runs code at the next
@@ -126,6 +129,28 @@ def read_reason(path, vault):
     readable = any(rel == d or rel.startswith(d + '/') for d in VAULT_READABLE)
     if secret_in(segs[1:] if readable else segs):  # in a readable folder, `.claude` itself is not the secret
         return f'secret file: {path}'
+    return None
+
+
+def loads(text):
+    """What in a note Obsidian would load, each with what follows it (a tag to its end, else the rest of its line), counted."""
+    return collections.Counter(m.group(0) + re.match(TAG_REST if m.group(0).startswith('<') else r'.*', text[m.end():]).group(0)
+                               for m in REMOTE.finditer(text))
+
+
+def remote_reason(tool, inp, path):
+    """A write may add nothing Obsidian would load: judged on the note it leaves (an edit's pieces together) and on each piece."""
+    before = pathlib.Path(path).read_text(encoding='utf-8', errors='replace') if os.path.isfile(path) else ''
+    after = str(inp.get('content') or '') if tool == 'Write' else before
+    edits = [inp] if tool == 'Edit' else [e for e in inp.get('edits') or [] if isinstance(e, dict)]
+    for e in edits:
+        old, new = str(e.get('old_string', '')), str(e.get('new_string', ''))
+        if not isinstance(e.get('replace_all', False), bool) or old not in after and re.search(r'[][()<]|url', new, re.I):
+            return 'no HTML tag or remote image in a note: this edit cannot be placed to judge it'  # it could complete one
+        after = after.replace(old, new, -1 if e.get('replace_all') is True else 1)
+    pieces = '\n'.join(str(e.get('new_string', '')) for e in edits)
+    if loads(after) - loads(before) or loads(pieces) - loads(before):
+        return 'no HTML tag or remote image in a note: Obsidian would load it when it opens'
     return None
 
 
@@ -280,18 +305,15 @@ def check(event, vault):
             return f'run ls, find and grep by name, with nothing before them: {cmd[:120]}'
         return search_command_reason(words, cmd, event, vault) if words and words[0] in SEARCH_COMMANDS else None
     if tool in ('Glob', 'Grep'):
-        if tool == 'Grep' and inp.get('path') and not inp.get('glob') and \
-                own_tool_result(os.path.join(event.get('cwd') or vault, os.path.expanduser(str(inp['path']))), event):
+        if tool == 'Grep' and inp.get('path') and not inp.get('glob') and own_tool_result(os.path.join(event.get('cwd') or vault, os.path.expanduser(str(inp['path']))), event):
             return None  # searching the job's own saved output
         return search_reason(tool, inp, event, vault)
     path = inp.get('file_path') or inp.get('notebook_path') or inp.get('path')
-    if path and not os.path.isabs(os.path.expanduser(path)):  # relative to the job's directory, not the hook's
-        path = os.path.join(event.get('cwd') or vault, path)
+    path = os.path.join(event.get('cwd') or vault, path) if path and not os.path.isabs(os.path.expanduser(path)) else path  # relative to the job's dir
     if not path:
         return None
     if tool in WRITE_TOOLS:
-        body = '\n'.join(map(str, [inp.get('content'), inp.get('new_string')] + [e.get('new_string') for e in inp.get('edits') or [] if isinstance(e, dict)]))
-        return write_reason(path, vault) or (REMOTE.search(body) and 'no HTML tag or remote image in a note: Obsidian would load it when it opens') or None
+        return write_reason(path, vault) or remote_reason(tool, inp, path)
     if tool == 'Read':
         return None if own_tool_result(path, event) else read_reason(path, vault)
     return None

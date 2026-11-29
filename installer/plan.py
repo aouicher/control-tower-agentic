@@ -121,8 +121,7 @@ def forbidden_pack_file(rel):
     """True for a vault path no pack may ship: anything the guard protects (except the shippable kinds above), and git, Claude
     or editor folders nested anywhere (`.claude/skills/x/.git/hooks/...`)."""
     protected = list(guard_rules.PROTECTED) + list(guard_rules.PROTECTED_FILES)
-    if any(path_match(rel, p, ignore_case=True) for p in protected) and \
-            not any(path_match(rel, p, ignore_case=True) for p in PACK_SHIPPABLE):
+    if any(path_match(rel, p, ignore_case=True) for p in protected) and not any(path_match(rel, p, ignore_case=True) for p in PACK_SHIPPABLE):
         return True
     return any(seg.casefold() in NESTED_FORBIDDEN for seg in rel.replace(os.sep, '/').split('/')[1:])
 
