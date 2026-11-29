@@ -11,6 +11,7 @@ Standard library only (Python 3.9+). Idempotent and safe by default:
 Tokens:
   {{ct.team}} {{ct.teams}} {{ct.Team}} {{ct.Teams}}      (same for workstream, risk, person/people)
   {{ct.owner_name}} {{ct.owner_handle}} {{ct.timezone}} {{ct.vault_path}} {{ct.language}}   (from the answers)
+  {{ct.repositories}}   (table rows of the answers' `repositories`, `owner/repo` each)
 
 Usage:
   python3 installer/render.py --src core/vault --dst ~/my-vault \
@@ -61,6 +62,8 @@ def build_table(vocab_files, answers):
     for key in SCALARS:
         if key in answers or key in DEFAULTS:
             table[key] = str(answers.get(key, DEFAULTS.get(key)))
+    repos = answers.get('repositories') or []
+    table['repositories'] = '\n'.join(f'| `{r}` | | |' for r in repos)  # none given: an empty table, which the jobs report as "no repository listed"
     return {**table, 'cockpit_pages': ''}  # the installer fills cockpit_pages with the chosen packs' pages, never the answers
 
 

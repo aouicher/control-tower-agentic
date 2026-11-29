@@ -102,7 +102,7 @@ class NoDateOrLsInJobsTests(unittest.TestCase):
         for path in shipped('packs/*/jobs/*/prompt.md.tmpl') + shipped('core/jobs/*/prompt.md.tmpl'):
             with self.subTest(prompt=os.path.relpath(path, ROOT)):  # Claude Code 2.1.332 has no Glob or Grep tool; the guard checks the paths
                 first = open(path, encoding='utf-8').readline()
-                self.assertIn('List and search the vault with `ls`, `find` and `grep`, on vault paths only', first)
+                self.assertIn('List and search the vault with the Glob and Grep tools when your tool list has them, otherwise with `ls`, `find` and `grep`, on vault paths only', first)
                 self.assertIn('`grep -rl "text" work team "--include=*.md"`', first)  # jobs wrote --include=*.md unquoted until shown the form
         sys.path.insert(0, os.path.join(ROOT, 'scheduler'))
         import guard

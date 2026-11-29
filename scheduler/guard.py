@@ -94,7 +94,9 @@ GREP_FLAGS, GREP_ARG_FLAGS, LS_FLAGS = set('rnlLciEFwhHsvoqxz'), set('emABC'), s
 GREP_LONG = re.compile(r'--(include|exclude|exclude-dir|regexp|max-count|context|after-context|before-context)=.+|--(recursive|line-number'
                        r'|files-with-matches|files-without-match|count|ignore-case|extended-regexp|fixed-strings|word-regexp|no-filename'
                        r'|with-filename|invert-match|only-matching|no-messages)')
-FIND_TESTS = re.compile(r'-(name|iname|path|ipath|type|mtime|mmin|newermt|maxdepth|mindepth|size|empty|print|print0|not|and|or|o|a)|!|[-+]\d+[ckMG]?')  # a value: -mtime -1
+FIND_TESTS = re.compile(r'-(name|iname|path|ipath|type|mtime|mmin|newer|newermt|maxdepth|mindepth|size|empty|print|print0|not|and|or|o|a)|!|[-+]\d+[ckMG]?')  # a value: -mtime -1
+ENV_ASSIGNMENT = re.compile(r'[A-Za-z_]\w*=')
+WRAPPERS = {'env', 'command', 'builtin', 'exec', 'nice', 'timeout', 'time', 'nohup', 'stdbuf', 'xargs'}  # run another command, whose paths the guard would not see
 
 
 def vault_rel(path, vault):
@@ -239,8 +241,10 @@ def search_command_reason(words, cmd, event, vault):
         if args and args[0].startswith('-'):
             return f'find starts with the folders it lists: {cmd[:120]}'
         paths = list(itertools.takewhile(lambda a: not a.startswith(('-', '(', '!')), args))
-        if any(a.startswith('-') and not FIND_TESTS.fullmatch(a) for a in args[len(paths):]):
+        tests = args[len(paths):]
+        if any(a.startswith('-') and not FIND_TESTS.fullmatch(a) for a in tests):
             return refused
+        paths += [tests[i + 1] for i, a in enumerate(tests[:-1]) if a == '-newer']  # compared by date: a vault path like the others
     elif name == 'grep':
         skip, done = False, False
         for a in args:
@@ -300,7 +304,11 @@ def check(event, vault):
             words = shlex.split(cmd)
         except ValueError:
             return f'unreadable command: {cmd[:120]}'
-        first = next((w for w in words if not re.match(r'\w+=', w)), '')
+        if words and os.path.basename(words[0]) == 'env' and any(ENV_ASSIGNMENT.match(w) for w in words[1:3]):  # the permission rule is `VAR=x cmd`: with env it never matches
+            return f'write the variable before the command, `VAR=x cmd ...`, never `env VAR=x cmd`: {cmd[:120]}'
+        first = next((w for w in words if not ENV_ASSIGNMENT.match(w)), '')
+        if os.path.basename(first) in WRAPPERS and any(os.path.basename(w) in SEARCH_COMMANDS for w in words):  # nice grep -r x /Users: no path check
+            return f'run ls, find and grep by name, with nothing before them: {cmd[:120]}'
         if os.path.basename(first) in SEARCH_COMMANDS and words[0] not in SEARCH_COMMANDS:  # LC_ALL=C grep, /usr/bin/grep
             return f'run ls, find and grep by name, with nothing before them: {cmd[:120]}'
         return search_command_reason(words, cmd, event, vault) if words and words[0] in SEARCH_COMMANDS else None

@@ -33,6 +33,7 @@ Documented tools: `get_amplitude_context`, `query_amplitude_data`, `get_amp_taxo
 
 ## Pitfalls
 
+- Compare Monday to Friday weeks of the same days, count uniques over the whole week (never the sum of daily uniques), and query by definition with explicit dates: never pass a saved chart's `chartId`, which imposes its own period.
 - Use the project named in the job: the account may see several projects.
 - The documentation mentions that large charts may be truncated, token limit errors can occur and complex queries can time out: split by period or segment and say so.
 - The documentation states no row or rate limits: do not assume any.

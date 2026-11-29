@@ -18,10 +18,18 @@ Rules for filling it:
 
 ## 🩺 Services to monitor
 
-| Service | {{ct.Team}} | Criticality | Logs (full identifier) | Error project and environment | Error level filter | Known noise to ignore |
-|---|---|---|---|---|---|---|
-| `<service-a>` | `[[<{{ct.team}}-note>]]` | `critical` or `standard` | `<full log source identifier>` | `<project>` / `production` | `<field and value, for example level = error>` | `<pattern or none>` |
-| `<service-b>` | `[[<{{ct.team}}-note>]]` | `standard` | `<full log source identifier>` | `<project>` / `production` | `<field and value>` | `<pattern or none>` |
+| Service | Repository | {{ct.Team}} | Criticality | Logs (full identifier) | Error project and environment | Error level filter | Known noise to ignore |
+|---|---|---|---|---|---|---|---|
+| `<service-a>` | `<owner/repo>` | `[[<{{ct.team}}-note>]]` | `critical` or `standard` | `<full log source identifier>` | `<project>` / `production` | `<field and value, for example level = error>` | `<pattern or none>` |
+| `<service-b>` | `<owner/repo>` | `[[<{{ct.team}}-note>]]` | `standard` | `<full log source identifier>` | `<project>` / `production` | `<field and value>` | `<pattern or none>` |
+
+## 📦 Repositories
+
+The code repositories the `weekly-digest` and `debt-review` jobs follow, one `owner/repo` per row. A repository you leave out is never checked, and the reports say when this list is empty rather than call the week quiet.
+
+| Repository | Service | Notes |
+|---|---|---|
+{{ct.repositories}}
 
 ## 🧭 Classification hints
 

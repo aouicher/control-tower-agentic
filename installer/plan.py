@@ -818,7 +818,7 @@ def eligible_jobs(ids, packs, tools):
 
 
 SKILL_JOB = os.path.join(REPO, 'core', 'jobs', 'skill-job')
-SKILL_JOB_DATES = 'Take every date and time from the Run context at the top of this prompt: never run `date` or `ls`, and find vault files with Glob.'
+SKILL_JOB_DATES = 'Take every date and time from the Run context at the top of this prompt: never run `date` or `ls`, and find vault files with Glob when you have it, else with one `find <folder> -name "*.md"`.'
 SKILL_ROUTINE_DATES = "Take today's date and time in that timezone once, at the start, and find vault files with Glob."
 SKILL_ROUTINE_FINISH = (' Then, if the vault is a git repository attached to this routine, stage that file only (`git add -- <its path>`), '
                         'commit it and push it to its default branch; if any other file changed, commit nothing and say so in your final '
