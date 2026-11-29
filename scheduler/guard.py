@@ -14,10 +14,12 @@ not allowed is refused). The guard is the second line: it refuses what no rule s
 Usage in a hook:  python3 guard.py --vault /path/to/vault
 """
 import argparse
+import collections
 import fnmatch
 import itertools
 import json
 import os
+import pathlib
 import re
 import shlex
 import sys
@@ -280,18 +282,24 @@ def check(event, vault):
             return f'run ls, find and grep by name, with nothing before them: {cmd[:120]}'
         return search_command_reason(words, cmd, event, vault) if words and words[0] in SEARCH_COMMANDS else None
     if tool in ('Glob', 'Grep'):
-        if tool == 'Grep' and inp.get('path') and not inp.get('glob') and \
-                own_tool_result(os.path.join(event.get('cwd') or vault, os.path.expanduser(str(inp['path']))), event):
+        if tool == 'Grep' and inp.get('path') and not inp.get('glob') and own_tool_result(os.path.join(event.get('cwd') or vault, os.path.expanduser(str(inp['path']))), event):
             return None  # searching the job's own saved output
         return search_reason(tool, inp, event, vault)
     path = inp.get('file_path') or inp.get('notebook_path') or inp.get('path')
-    if path and not os.path.isabs(os.path.expanduser(path)):  # relative to the job's directory, not the hook's
-        path = os.path.join(event.get('cwd') or vault, path)
+    path = os.path.join(event.get('cwd') or vault, path) if path and not os.path.isabs(os.path.expanduser(path)) else path  # relative to the job's dir
     if not path:
         return None
     if tool in WRITE_TOOLS:
-        body = '\n'.join(map(str, [inp.get('content'), inp.get('new_string')] + [e.get('new_string') for e in inp.get('edits') or [] if isinstance(e, dict)]))
-        return write_reason(path, vault) or (REMOTE.search(body) and 'no HTML tag or remote image in a note: Obsidian would load it when it opens') or None
+        why = write_reason(path, vault)
+        if why:
+            return why
+        before = pathlib.Path(path).read_text(encoding='utf-8', errors='replace') if os.path.isfile(path) else ''
+        after = str(inp.get('content') or '') if tool == 'Write' else before  # the note as the write leaves it: an edit's pieces together
+        for e in [inp] if tool == 'Edit' else [e for e in inp.get('edits') or [] if isinstance(e, dict)]:
+            after = after.replace(str(e.get('old_string', '')), str(e.get('new_string', '')), -1 if e.get('replace_all') else 1)
+        loads = lambda t: collections.Counter(m.group(0) + t[m.end():].split('>' if m.group(0).startswith('<') else '\n', 1)[0] for m in REMOTE.finditer(t))  # a tag to its end
+        added = '\n'.join(str(e.get('new_string', '')) for e in [inp] + [e for e in inp.get('edits') or [] if isinstance(e, dict)])  # even if not placed
+        return 'no HTML tag or remote image in a note: Obsidian would load it when it opens' if loads(after) - loads(before) or loads(added) - loads(before) else None
     if tool == 'Read':
         return None if own_tool_result(path, event) else read_reason(path, vault)
     return None
