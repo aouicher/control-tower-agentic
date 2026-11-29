@@ -214,13 +214,13 @@ class ConfigureTests(VaultCase):
         self.assertIn('probe', r.stderr)
         self.probe_connectors({'Gmail': {'status': 'needs-auth', 'tools': []}})
         self.assertIn('needs-auth', add().stderr)
-        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS + ['mcp__claude_ai_Gmail__send_message']}})
+        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS + ['mcp__claude_ai_Gmail__send_message'], 'checked': READS[2]}})
         r = add()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.saved()['connections']['gmail-claude'], GMAIL)
 
     def test_a_report_here_reads_the_connector(self):
-        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS}})
+        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS, 'checked': READS[2]}})
         self.assertEqual(self.add_gmail().returncode, 0)
         r = self.cli('add-job', '--skill', 'digest', '--uses', 'gmail-claude')
         self.assertEqual(r.returncode, 2, 'a new read of the mailbox needs a yes')
@@ -232,7 +232,7 @@ class ConfigureTests(VaultCase):
         self.assertIn('mcp__claude_ai_Gmail__send_message', st['deny'])
 
     def test_the_read_tools_offered_are_the_connector_s_reads(self):
-        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS + ['mcp__claude_ai_Gmail__send_message']}})
+        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS + ['mcp__claude_ai_Gmail__send_message'], 'checked': READS[2]}})
         r = subprocess.run([sys.executable, CONFIGURE, 'choices', '--vault', self.vault, '--kind', 'read-tools', '--connector', 'Gmail'],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -240,41 +240,92 @@ class ConfigureTests(VaultCase):
         self.assertEqual(sorted(got['items']), READS)
         self.assertEqual(got['never'], ['mcp__claude_ai_Gmail__send_message'])
 
-    def probe(self, lines=()):
-        fake, self.argv = os.path.join(self._tmp.name, 'fake-claude'), os.path.join(self._tmp.name, 'argv')
+    def probe(self, denied=(), result=True, ok=True):
+        """configure.py probe --connector Gmail with a fake Claude that finds READS and list_drafts with ToolSearch and calls what
+        it is allowed (refused when in `denied`; its result an error unless `ok`); each run's allow list is kept in self.runs."""
+        fake, self.runs = os.path.join(self._tmp.name, 'fake-claude'), os.path.join(self._tmp.name, 'runs')
+        found = READS + ['mcp__claude_ai_Gmail__list_drafts']
+        lines = [{'type': 'system', 'subtype': 'init', 'mcp_servers': [], 'tools': ['Read']},
+                 {'type': 'user', 'message': {'content': [{'type': 'tool_result', 'content': [
+                     {'type': 'tool_reference', 'tool_name': t} for t in found]}]}},
+                 {'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': 'mcp__claude_ai_Gmail__made_up'}]}}]
         with open(fake, 'w') as fh:
-            fh.write(f'#!/bin/sh\necho "$@" > {self.argv}\ncat <<\'EOF\'\n' + '\n'.join(json.dumps(x) for x in lines) + '\nEOF\n')
+            fh.write(f"""#!{sys.executable}
+import json, sys
+argv = sys.argv[1:]
+perms = json.load(open(argv[argv.index('--settings') + 1]))['permissions']
+with open({self.runs!r}, 'a') as fh:
+    fh.write(json.dumps({{'perms': perms, 'strict': '--strict-mcp-config' in argv, 'prompt': argv[1]}}) + '\\n')
+for line in {lines!r}:
+    print(json.dumps(line))
+for i, t in enumerate(perms['allow']):
+    print(json.dumps({{'type': 'assistant', 'message': {{'content': [{{'type': 'tool_use', 'id': f'u{{i}}', 'name': t, 'input': {{}}}}]}}}}))
+    if t not in {list(denied)!r}:
+        print(json.dumps({{'type': 'user', 'message': {{'content': [{{'type': 'tool_result', 'tool_use_id': f'u{{i}}', 'is_error': {not ok!r}}}]}}}}))
+if {result!r}:
+    print(json.dumps({{'type': 'result', 'permission_denials': [{{'tool_name': t, 'tool_use_id': f'u{{i}}'}} for i, t in enumerate(perms['allow'])
+                                                             if t in {list(denied)!r}]}}))
+""")
         os.chmod(fake, 0o755)
         return subprocess.run([sys.executable, CONFIGURE, 'probe', '--vault', self.vault, '--connector', 'Gmail'], capture_output=True,
                               text=True, env=dict(os.environ, CT_CLAUDE_BIN=fake, HOME=self._tmp.name))
 
-    def test_probe_asks_tool_search_without_strict_mode(self):
-        r = self.probe([{'type': 'system', 'subtype': 'init', 'mcp_servers': [], 'tools': ['Read']},
-                        {'type': 'user', 'message': {'content': [{'type': 'tool_result', 'content': [
-                            {'type': 'tool_reference', 'tool_name': t} for t in READS]}]}},
-                        {'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': 'mcp__claude_ai_Gmail__made_up'}]}}])
+    def runs_made(self):
+        with open(self.runs) as fh:
+            return [json.loads(l) for l in fh]
+
+    def test_probe_finds_the_tools_then_calls_one_with_its_rule(self):
+        r = self.probe()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads(r.stdout), {'Gmail': {'status': 'connected', 'tools': READS}}, 'only what ToolSearch returned')
-        with open(self.argv) as fh:
-            argv = fh.read()
-        self.assertNotIn('--strict-mcp-config', argv)
-        self.assertIn('claude_ai_Gmail', argv)
+        want = {'status': 'connected', 'tools': sorted(READS + ['mcp__claude_ai_Gmail__list_drafts']), 'checked': READS[2]}
+        self.assertEqual(json.loads(r.stdout), {'Gmail': want}, 'only what ToolSearch returned')
+        find, call = self.runs_made()
+        self.assertEqual((find['perms']['allow'], find['strict'], call['strict']), ([], False, False))
+        self.assertIn('claude_ai_Gmail', find['prompt'])
+        self.assertEqual(call['perms']['allow'], [READS[2]], "its exact rule only: list_labels, never list_drafts, which the adapter denies")
+        self.assertIn('Read', call['perms']['deny'], 'a probe reads no file')
+
+    def test_connected_only_on_proof_that_the_call_ran(self):
+        for kw, why in (({'result': False}, 'no result message'), ({'ok': False}, 'the call failed')):
+            with self.subTest(why):
+                self.assertEqual(json.loads(self.probe(**kw).stdout)['Gmail']['status'], 'call not checked')
+
+    def test_a_connector_claude_code_refuses_serves_only_cloud_reports(self):
+        r = self.probe(denied=[READS[2]])
+        self.assertEqual(json.loads(r.stdout)['Gmail']['status'], 'refused by Claude Code')
+        r = self.add_gmail()
+        self.assertEqual(r.returncode, 2)
+        self.assertIn('only reports on claude.ai', r.stderr)
+
+    def test_an_older_probe_never_checked_a_call(self):
+        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS}})
+        self.assertEqual(self.add_gmail().returncode, 2)
+
+    def test_no_probe_while_the_vault_settings_would_widen_it(self):
+        os.makedirs(os.path.join(self.vault, '.claude'), exist_ok=True)
+        with open(os.path.join(self.vault, '.claude', 'settings.json'), 'w') as fh:
+            json.dump({'permissions': {'allow': ['Bash']}}, fh)
+        r = self.probe()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('settings.json', r.stderr)
 
     def test_no_probe_while_claude_json_would_start_servers(self):
         with open(os.path.join(self._tmp.name, '.claude.json'), 'w') as fh:
             json.dump({'projects': {self.vault: {'enableAllProjectMcpServers': True}}}, fh)
         self.assertEqual(self.probe().returncode, 2)
-        self.assertFalse(os.path.exists(self.argv), 'Claude never started')
+        self.assertFalse(os.path.exists(self.runs), 'Claude never started')
 
     def test_the_setup_check_warns_about_a_connector_reports_cannot_see(self):
-        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS}})
+        self.probe_connectors({'Gmail': {'status': 'connected', 'tools': READS, 'checked': READS[2]}})
         self.add_gmail()
         self.assertEqual(self.cli('add-job', '--skill', 'digest', '--uses', 'gmail-claude', '--accept-access').returncode, 0)
         doctor = lambda: {i['check']: i for i in json.loads(subprocess.run(
             [sys.executable, DOCTOR, '--vault', self.vault, '--json'], capture_output=True, text=True,
             env=dict(os.environ, HOME=self._tmp.name)).stdout)}
         self.assertEqual(doctor()['connector Gmail']['level'], 'ok')
-        for seen in ({}, {'Gmail': {'status': 'needs-auth', 'tools': []}}, {'Gmail': {'status': 'connected', 'tools': READS[:1]}}):
+        for seen in ({}, {'Gmail': {'status': 'needs-auth', 'tools': []}}, {'Gmail': {'status': 'connected', 'tools': READS}},
+                     {'Gmail': {'status': 'connected', 'tools': READS[:1], 'checked': READS[0]}},
+                     {'Gmail': {'status': 'refused by Claude Code', 'tools': READS, 'checked': READS[2]}}):
             with self.subTest(seen=seen):
                 self.probe_connectors(seen)
                 self.assertEqual(doctor()['connector Gmail']['level'], 'warn')
