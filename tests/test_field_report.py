@@ -30,7 +30,7 @@ class GuardCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.vault = os.path.join(self.tmp.name, 'vault')
-        os.makedirs(os.path.join(self.vault, 'journal/reports/prod-crypto'))
+        os.makedirs(os.path.join(self.vault, 'journal/reports/prod-incidents'))
         os.makedirs(os.path.join(self.vault, 'library'))
         self.addCleanup(self.tmp.cleanup)
 
@@ -42,7 +42,7 @@ class FindInTheVaultTests(GuardCase):
     """1. A job has no Glob or Grep tool: it lists and searches with find, ls and grep, which the guard keeps on the vault."""
 
     def test_find_by_date_is_allowed_on_vault_paths_only(self):
-        for cmd in ('find journal/reports/prod-crypto -name "*.md" -newer library/services.md', 'find journal -type f -mtime -7 -maxdepth 2',
+        for cmd in ('find journal/reports/prod-incidents -name "*.md" -newer library/services.md', 'find journal -type f -mtime -7 -maxdepth 2',
                     'find work -name "*.md" -newer journal/reports/debt/2026-11-20-debt.md'):
             with self.subTest(allowed=cmd):
                 self.assertIsNone(self.bash(cmd))
@@ -132,9 +132,9 @@ class RepositoriesTests(unittest.TestCase):
         return a, open(os.path.join(a['vault_path'], 'library', 'services.md'), encoding='utf-8').read()
 
     def test_the_answers_fill_the_repositories_table_and_services_have_a_repository_column(self):
-        _, note = self.install(repositories=['ArizenHQ/coinhouse', 'ArizenHQ/wallet-service'])
+        _, note = self.install(repositories=['acme/monolith', 'acme/payments-service'])
         self.assertIn('## 📦 Repositories', note)
-        self.assertIn('| `ArizenHQ/coinhouse` | | |\n| `ArizenHQ/wallet-service` | | |', note)
+        self.assertIn('| `acme/monolith` | | |\n| `acme/payments-service` | | |', note)
         self.assertRegex(note, r'\| Service \| Repository \| Squad \|')
         self.assertNotIn('{{ct.', note)
 
