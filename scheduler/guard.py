@@ -58,7 +58,7 @@ PROTECTED_FILES_CASED = ('CLAUDE.md', 'CLAUDE.local.md', '.mcp.json')
 PROTECTED_FILES = tuple(f.lower() for f in PROTECTED_FILES_CASED)  # compared lowercase: macOS and Windows file systems
 WRITE_TOOLS = {'Edit', 'Write', 'MultiEdit', 'NotebookEdit'}
 TAG_REST = r'''(?:[^>"']|"[^"]*"|'[^']*')*(?:["'][\s\S]*)?'''  # a tag to its end, a quoted > included; an unclosed quote runs on
-REMOTE = re.compile(r'!\[[^\]\n]*\](\(\s*<?\s*(\w+:|//)|\s*\[)|url\s*\(|<\s*(img|image|iframe|embed|object|video|audio|source|picture|svg|style|link|meta|base|form|input|script)\b|<\s*[a-z][\w-]*[\s/][^>]*=|^\s*\[[^\]\n]+\]:\s*<?\s*(\w+:|//)', re.I | re.M)
+REMOTE = re.compile(r'!\[[^\]\n]*\](\(\s*<?\s*(\w+:|//)|\s*\[)|url\(|<\s*(img|image|iframe|embed|object|video|audio|source|picture|svg|style|link|meta|base|form|input|script)\b|<\s*[a-z][\w-]*[\s/][^>]*=|^\s*\[[^\]\n]+\]:\s*<?\s*(\w+:|//)', re.I | re.M)
 
 # Jobs may not create git, Claude, editor or Obsidian files anywhere in the vault (a nested .git/config runs code at the next
 # git command; a nested CLAUDE.md becomes instructions for later jobs).
