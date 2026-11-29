@@ -57,6 +57,7 @@ PROTECTED = ('.obsidian', '_system/templates', '_system/dashboards', '.claude', 
 PROTECTED_FILES_CASED = ('CLAUDE.md', 'CLAUDE.local.md', '.mcp.json')
 PROTECTED_FILES = tuple(f.lower() for f in PROTECTED_FILES_CASED)  # compared lowercase: macOS and Windows file systems
 WRITE_TOOLS = {'Edit', 'Write', 'MultiEdit', 'NotebookEdit'}
+TAG_REST = r'''(?:[^>"']|"[^"]*"|'[^']*')*'''  # a tag up to its end, a quoted > included
 REMOTE = re.compile(r'!\[[^\]\n]*\](\(\s*<?\s*(\w+:|//)|\s*\[)|url\s*\(|<\s*(img|image|iframe|embed|object|video|audio|source|picture|svg|style|link|meta|base|form|input|script)\b|<\s*[a-z][\w-]*[\s/][^>]*=|^\s*\[[^\]\n]+\]:\s*<?\s*(\w+:|//)', re.I | re.M)
 
 # Jobs may not create git, Claude, editor or Obsidian files anywhere in the vault (a nested .git/config runs code at the next
@@ -128,6 +129,28 @@ def read_reason(path, vault):
     readable = any(rel == d or rel.startswith(d + '/') for d in VAULT_READABLE)
     if secret_in(segs[1:] if readable else segs):  # in a readable folder, `.claude` itself is not the secret
         return f'secret file: {path}'
+    return None
+
+
+def loads(text):
+    """What in a note Obsidian would load, each with what follows it (a tag to its end, else the rest of its line), counted."""
+    return collections.Counter(m.group(0) + re.match(TAG_REST if m.group(0).startswith('<') else r'.*', text[m.end():]).group(0)
+                               for m in REMOTE.finditer(text))
+
+
+def remote_reason(tool, inp, path):
+    """A write may add nothing Obsidian would load: judged on the note it leaves (an edit's pieces together) and on each piece."""
+    before = pathlib.Path(path).read_text(encoding='utf-8', errors='replace') if os.path.isfile(path) else ''
+    after = str(inp.get('content') or '') if tool == 'Write' else before
+    edits = [inp] if tool == 'Edit' else [e for e in inp.get('edits') or [] if isinstance(e, dict)]
+    for e in edits:
+        old, new = str(e.get('old_string', '')), str(e.get('new_string', ''))
+        if old not in after and re.search(r'[][()<]|url', new, re.I):  # cannot be placed here, and it could complete one
+            return 'no HTML tag or remote image in a note: this edit cannot be placed to judge it'
+        after = after.replace(old, new, -1 if e.get('replace_all') is True else 1)
+    pieces = '\n'.join(str(e.get('new_string', '')) for e in edits)
+    if loads(after) - loads(before) or loads(pieces) - loads(before):
+        return 'no HTML tag or remote image in a note: Obsidian would load it when it opens'
     return None
 
 
@@ -290,16 +313,7 @@ def check(event, vault):
     if not path:
         return None
     if tool in WRITE_TOOLS:
-        why = write_reason(path, vault)
-        if why:
-            return why
-        before = pathlib.Path(path).read_text(encoding='utf-8', errors='replace') if os.path.isfile(path) else ''
-        after = str(inp.get('content') or '') if tool == 'Write' else before  # the note as the write leaves it: an edit's pieces together
-        for e in [inp] if tool == 'Edit' else [e for e in inp.get('edits') or [] if isinstance(e, dict)]:
-            after = after.replace(str(e.get('old_string', '')), str(e.get('new_string', '')), -1 if e.get('replace_all') else 1)
-        loads = lambda t: collections.Counter(m.group(0) + t[m.end():].split('>' if m.group(0).startswith('<') else '\n', 1)[0] for m in REMOTE.finditer(t))  # a tag to its end
-        added = '\n'.join(str(e.get('new_string', '')) for e in [inp] + [e for e in inp.get('edits') or [] if isinstance(e, dict)])  # even if not placed
-        return 'no HTML tag or remote image in a note: Obsidian would load it when it opens' if loads(after) - loads(before) or loads(added) - loads(before) else None
+        return write_reason(path, vault) or remote_reason(tool, inp, path)
     if tool == 'Read':
         return None if own_tool_result(path, event) else read_reason(path, vault)
     return None

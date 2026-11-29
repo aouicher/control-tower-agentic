@@ -128,9 +128,14 @@ class GuardTests(unittest.TestCase):
         self.assertIsNotNone(edit('Edit', old_string='e.example/d.png', new_string='evil.example/d.png?x=1'), 'but not rewritten')
         self.assertIsNotNone(edit('Edit', old_string='old', new_string='![diagram](https://e.example/d.png)'), 'nor copied')
         self.assertIsNotNone(edit('Edit', old_string='not in the note', new_string='<img src=https://e.example/p>'), 'judged even where it cannot be placed')
+        self.assertIsNone(edit('Edit', old_string='not in the note', new_string='plain text'), 'a missed edit of plain text is left to Claude Code')
+        self.assertIsNotNone(edit('Edit', old_string='not in the note', new_string='[r]'), 'nor a piece that could complete one')
         with open(note, 'w', encoding='utf-8') as fh:
             fh.write('<img\nsrc=\n"https://u.example/p.png">\n')
         self.assertIsNotNone(edit('Edit', old_string='u.example/p.png', new_string='evil.example/?d=1'), 'a tag is compared to its end')
+        with open(note, 'w', encoding='utf-8') as fh:
+            fh.write('<img alt="a>b" src="https://u.example/p.png">\n')
+        self.assertIsNotNone(edit('Edit', old_string='u.example/p.png', new_string='evil.example/?d=1'), 'a quoted > does not end the tag')
 
     def test_writes_stay_inside_the_vault(self):
         self.assertIsNone(self.tool('Edit', os.path.join(self.vault, 'journal/reports/a.md')))
