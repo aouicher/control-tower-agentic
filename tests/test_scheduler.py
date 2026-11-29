@@ -136,6 +136,10 @@ class GuardTests(unittest.TestCase):
         with open(note, 'w', encoding='utf-8') as fh:
             fh.write('<img alt="a>b" src="https://u.example/p.png">\n')
         self.assertIsNotNone(edit('Edit', old_string='u.example/p.png', new_string='evil.example/?d=1'), 'a quoted > does not end the tag')
+        with open(note, 'w', encoding='utf-8') as fh:
+            fh.write('<img alt="a src=https://u.example/p.png>\nmore\n')
+        self.assertIsNotNone(edit('Edit', old_string='u.example/p.png', new_string='evil.example/?d=1'), 'an unclosed quote runs on')
+        self.assertIsNotNone(edit('Edit', old_string='more', new_string='less', replace_all='true'), 'replace_all is a real boolean')
 
     def test_writes_stay_inside_the_vault(self):
         self.assertIsNone(self.tool('Edit', os.path.join(self.vault, 'journal/reports/a.md')))
