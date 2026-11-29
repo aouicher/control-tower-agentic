@@ -65,7 +65,7 @@ Everything else happens in a Claude session on your vault: the control tower's c
 | "check my setup" | says what is installed, what runs when, and what needs your attention |
 | "update the kit", "uninstall" | updates or removes the kit; your notes are never removed. "hello control tower", "check my setup" and, with automatic reports, a weekly notification say when a new version is ready |
 
-Day-to-day commands such as `/today`, `/inbox`, `/weekly-review` and `/meeting` are described in [Using it every day](docs/daily-use.md).
+Most of what you ask is your daily work: start the day with `/today`, write up a meeting with `/meeting` (paste your notes or the transcript), sort your captures with `/inbox`, or say "record the decision: ...", "add a risk: ...". Say **help** in the vault to see everything your vault can do, with what to type. The full list is in [What you can do](docs/everyday-actions.md) (`docs/everyday-actions.md`), and the daily rhythm in [Using it every day](docs/daily-use.md).
 
 ## What you get
 

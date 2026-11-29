@@ -55,6 +55,24 @@ class DocTests(unittest.TestCase):
                        '--remove-connections', '--remove-kit'):
             self.assertIn(needle.lower(), text.lower(), f'the hub must mention: {needle}')
 
+    def test_the_hub_shows_what_can_be_done_day_to_day(self):
+        import glob
+        import re
+        text = open(os.path.join(ROOT, 'core', 'vault', '.claude', 'skills', 'control-tower', 'SKILL.md'), encoding='utf-8').read()
+        self.assertIn('help', re.match(r'---\n(.*?)\n---\n', text, re.S).group(1), 'the description triggers on help')
+        section = re.search(r'\n## Help: what you can do here\n(.*?)(\n## |\Z)', text, re.S)
+        self.assertIsNotNone(section)
+        for needle in ('.claude/skills', '/today', '/meeting', '/inbox', 'record the decision', 'configure.py show', 'docs/everyday-actions.md',
+                       'not on the vault', 'run no vault skill'):
+            self.assertIn(needle, section.group(1))
+        menu = re.search(r'What would you like to do\?" with the options "([^"]+)"', text)
+        self.assertEqual(menu.group(1), 'What can I do here?', 'offered first when the user asks nothing yet')
+        page = open(os.path.join(ROOT, 'docs', 'everyday-actions.md'), encoding='utf-8').read()
+        self.assertIn('docs/everyday-actions.md', open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read())
+        for skill in glob.glob(os.path.join(ROOT, 'core', 'vault', '.claude', 'skills', '*')) + glob.glob(os.path.join(ROOT, 'packs', '*', 'vault', '.claude', 'skills', '*')):
+            with self.subTest(skill=os.path.basename(skill)):  # the catalogue lists every command a vault can have
+                self.assertIn(f'/{os.path.basename(skill)}', page)
+
     def test_the_automate_conversation(self):
         import re
         text = open(os.path.join(ROOT, 'core', 'vault', '.claude', 'skills', 'control-tower', 'SKILL.md'), encoding='utf-8').read()
