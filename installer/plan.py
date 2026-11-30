@@ -241,6 +241,10 @@ def needs_host(answers, command, table):
     return not table.get(command, {}).get('network') and 'network' not in ((answers.get('commands') or {}).get(command) or {})
 
 
+CORE_JOBS = os.path.join(REPO, 'core', 'jobs')
+CORE_JOB_IDS = ('today',)  # each runs the vault skill of the same name
+
+
 def check_pack(pk):
     """Everything about one pack that can be checked before writing: ids, job ids, folders and symlinks, shipped files,
     core policy shape, and the tools its skills ask for."""
@@ -262,15 +266,9 @@ def check_pack(pk):
         raise InstallError(f'pack id "{MY_PACK}" is kept for your own reports: choose another')
     for j in pk.manifest.get('jobs', []):
         check_id(f'job (pack {pk.id})', j)
-        jp = os.path.join(pk.dir, 'jobs', j, 'job.json')
-        if not os.path.isfile(jp) or not os.path.isfile(os.path.join(pk.dir, 'jobs', j, 'prompt.md.tmpl')):
-            raise InstallError(f'pack "{pk.id}": jobs/{j} needs job.json and prompt.md.tmpl')
-        meta = jload(jp)
-        if meta.get('id', j) != j:
-            raise InstallError(f'pack "{pk.id}": jobs/{j}/job.json has another id: it must equal the folder name')
-        problem = job_meta_problem(meta)
-        if problem:
-            raise InstallError(f'pack "{pk.id}": jobs/{j}/job.json: {problem}')
+        if j in CORE_JOB_IDS:
+            raise InstallError(f'pack "{pk.id}": a pack job may not take a core job\'s id ({j}): choose another')
+        check_job(f'pack "{pk.id}"', os.path.join(pk.dir, 'jobs', j))
     for r in pk.manifest.get('routines', []):
         check_id(f'routine (pack {pk.id})', r)
     shipped = vault_files(os.path.join(pk.dir, 'vault'))
@@ -295,6 +293,19 @@ def check_pack(pk):
     for p in rep:
         if not any(path_match(rel, p) for rel in shipped):
             raise InstallError(f'pack "{pk.id}" replaces "{p}" but ships no such file under vault/: add it, or use excludes')
+
+
+def check_job(label, jdir):
+    """A job folder: job.json and prompt.md.tmpl, the id of its folder, and valid sandbox fields."""
+    j, jp = os.path.basename(jdir), os.path.join(jdir, 'job.json')
+    if not os.path.isfile(jp) or not os.path.isfile(os.path.join(jdir, 'prompt.md.tmpl')):
+        raise InstallError(f'{label}: jobs/{j} needs job.json and prompt.md.tmpl')
+    meta = jload(jp)
+    if meta.get('id', j) != j:
+        raise InstallError(f'{label}: jobs/{j}/job.json has another id: it must equal the folder name')
+    problem = job_meta_problem(meta)
+    if problem:
+        raise InstallError(f'{label}: jobs/{j}/job.json: {problem}')
 
 
 # Skills may not grant themselves tools: `allowed-tools` would widen what a job can do while the skill runs. No YAML parsing:
@@ -773,6 +784,18 @@ def local_connection(entry):
     return isinstance(entry, dict) and bool(entry.get('read_tools'))
 
 
+def core_id_hint(jid, cfg, timing):
+    """What to do with a report of the user's own that has a core job's id, keeping its days, time and sources."""
+    s = job_schedule(DEFAULT_SCHEDULE, timing if isinstance(timing, dict) else None)
+    when = f'--days {s["days"]} --time {s["time"]}'
+    if cfg.get('skill') == jid:
+        return f'the core job {jid} now runs this skill: configure.py remove-job --id {jid}, then set --job {jid} {when}'
+    uses = cfg.get('uses') if isinstance(cfg.get('uses'), list) else []
+    return (f'{jid} is the id of a job every install has: rename your report with configure.py remove-job --id {jid}, then add-job '
+            f'--skill {cfg.get("skill")} --id my-{jid} {when}' + (f' --uses {" ".join(map(str, uses))}' if uses else '')
+            + (' --runs-on cloud' if cfg.get('runs_on') == 'cloud' else ''))
+
+
 def my_job_problems(answers, capabilities):
     """What is wrong with the user's scheduled skills: {id: {"skill", "uses": [known tools' capabilities or connections]}}."""
     mine, conns = answers.get('my_jobs') or {}, answers.get('connections') or {}
@@ -793,6 +816,8 @@ def my_job_problems(answers, capabilities):
             (cloud and 'model' in cfg, 'a report on claude.ai runs with the routine\'s model, set there'),
             (not isinstance(uses, list) or not all(isinstance(u, str) and (u in capabilities or u in conns) for u in uses),
              '"uses" lists known tools\' capabilities and connection ids')) if bad]
+        if jid in CORE_JOB_IDS:
+            out.append(f'"my_jobs" "{jid}": {core_id_hint(jid, cfg, (answers.get("jobs") or {}).get(jid))}')
         wrong = [u for u in (uses if isinstance(uses, list) else []) if isinstance(u, str) and isinstance(conns.get(u), dict)
                  and ('connector' not in conns[u] if cloud else not local_connection(conns[u]))]
         if wrong:
@@ -802,22 +827,32 @@ def my_job_problems(answers, capabilities):
     return out
 
 
+def job_entry(pack, jdir, tools):
+    """One job of a folder with job.json and prompt.md.tmpl, with the capabilities that have no chosen tool."""
+    meta = jload(os.path.join(jdir, 'job.json'))
+    req, opt = job_capabilities(meta)
+    missing = [c for c in req if tools.get(c, 'none') == 'none']
+    if not missing and not req and opt and not meta.get('vault_only') and all(tools.get(c, 'none') == 'none' for c in opt):
+        missing = ['one of ' + ' / '.join(opt)]
+    return {'pack': pack, 'id': os.path.basename(jdir), 'meta': meta, 'missing': missing, 'excluded': [], 'dir': jdir, 'tokens': {},
+            'servers': set()}
+
+
 def eligible_jobs(ids, packs, tools):
-    """Jobs whose capabilities all have a chosen tool."""
-    jobs = []
-    for p in ids:
-        for j in packs[p].manifest.get('jobs', []):
-            meta = jload(os.path.join(packs[p].dir, 'jobs', j, 'job.json'))  # ids checked by plan.check_pack
-            req, opt = job_capabilities(meta)
-            missing = [c for c in req if tools.get(c, 'none') == 'none']
-            if not missing and not req and opt and not meta.get('vault_only') and all(tools.get(c, 'none') == 'none' for c in opt):
-                missing = ['one of ' + ' / '.join(opt)]
-            jobs.append({'pack': p, 'id': j, 'meta': meta, 'missing': missing, 'dir': os.path.join(packs[p].dir, 'jobs', j),
-                         'tokens': {}, 'servers': set()})
-    return jobs
+    """Every job of the chosen packs, with the capabilities that have no chosen tool."""
+    return [job_entry(p, os.path.join(packs[p].dir, 'jobs', j), tools)  # folders checked by check_pack
+            for p in ids for j in packs[p].manifest.get('jobs', [])]
 
 
-SKILL_JOB = os.path.join(REPO, 'core', 'jobs', 'skill-job')
+def core_jobs(tools, policy):
+    """The jobs of every install, whatever the packs, with the paths a private pack leaves out of their skill and outputs."""
+    out = [job_entry(None, os.path.join(CORE_JOBS, j), tools) for j in CORE_JOB_IDS]
+    for j in out:
+        j['excluded'] = [r for r in [f'.claude/skills/{j["id"]}/SKILL.md'] + j['meta']['outputs'] if policy.excluded(r)]
+    return out
+
+
+SKILL_JOB = os.path.join(CORE_JOBS, 'skill-job')
 SKILL_JOB_DATES = 'Take every date and time from the Run context at the top of this prompt: never run `date` or `ls`, and find vault files with Glob when you have it, else with one `find <folder> -name "*.md"`.'
 SKILL_ROUTINE_DATES = "Take today's date and time in that timezone once, at the start, and find vault files with Glob."
 SKILL_ROUTINE_FINISH = (' Then, if the vault is a git repository attached to this routine, stage that file only (`git add -- <its path>`), '
@@ -858,7 +893,7 @@ def my_jobs(answers):
                 'capabilities': {'required': caps, 'optional': []}, 'outputs': [f'journal/reports/my-{jid}/YYYY-MM-DD-my-{jid}.md'],
                 'permissions': {'allow': [r for u in uses if u in conns for r in conns[u]['read_tools']],
                                 'deny': [r for u in uses if u in conns for r in connector_deny(REPO, conns[u])]}}
-        out.append({'pack': None, 'id': jid, 'meta': meta, 'dir': SKILL_JOB, 'missing': [c for c in caps if tools.get(c, 'none') == 'none'],
+        out.append({'pack': None, 'id': jid, 'meta': meta, 'dir': SKILL_JOB, 'missing': [c for c in caps if tools.get(c, 'none') == 'none'], 'excluded': [],
                     'tokens': {'job_id': jid, 'job_skill': cfg['skill'], 'job_dates': SKILL_JOB_DATES, 'job_finish': ''},
                     'servers': {conns[u]['server'] for u in uses if 'server' in conns.get(u, {})}})
     return out

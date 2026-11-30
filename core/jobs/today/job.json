@@ -1,0 +1,25 @@
+{
+  "id": "today",
+  "name": "Today",
+  "description": "Every weekday morning, today's priorities, agenda and triage count, written to the cockpit and the daily note.",
+  "schedule": {
+    "days": "mon-fri",
+    "time": "08:35"
+  },
+  "model": "sonnet",
+  "capabilities": {
+    "required": [],
+    "optional": [
+      "calendar"
+    ]
+  },
+  "outputs": [
+    "cockpit/today.md",
+    "journal/daily/YYYY/YYYY-MM-DD.md"
+  ],
+  "permissions": {
+    "allow": [],
+    "deny": []
+  },
+  "vault_only": true
+}

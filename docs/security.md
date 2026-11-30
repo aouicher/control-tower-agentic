@@ -8,6 +8,8 @@ Scheduled jobs run unattended, so they are locked down by design.
 - Edit files inside the vault, except protected areas.
 - Call the read tools of the adapters you connected, listed by exact name, on a copy of each server's entry as it was when you connected it (a job starts no other MCP server, and none whose entry changed since).
 
+The core `today` job is on in every install (turn it off with `configure.py set --job today --enabled false`). With a calendar chosen it reads event titles and descriptions, which anyone who sends you an invite can write: it treats them as data and has the same limits as every job.
+
 ## Enforced, and by what
 
 | Control | Enforced by | Covers | Does not cover |

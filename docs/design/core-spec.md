@@ -35,6 +35,8 @@ This document is the contract for everything under `core/` and for the packs. Fi
   .claude/skills/           the vault skills
 ```
 
+Besides the vault, `core/jobs/<id>/` holds the jobs every install has, shaped like a pack's (`job.json`, `prompt.md.tmpl`): `today` (weekdays 08:35) runs the `today` skill to rewrite `cockpit/today.md`, and adds to today's daily note only when it exists.
+
 Folder names never change with the vocabulary: only the words shown to the user do.
 
 ## 3. Note types and properties
