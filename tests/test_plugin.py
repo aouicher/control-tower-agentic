@@ -2,9 +2,12 @@
 import json
 import os
 import re
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'installer'))
+import update  # noqa: E402
 
 
 def frontmatter(path):
@@ -21,6 +24,7 @@ class PluginTests(unittest.TestCase):
         manifest = json.load(open(os.path.join(plugin_dir, '.claude-plugin', 'plugin.json'), encoding='utf-8'))
         self.assertEqual(entry['name'], manifest['name'])
         self.assertNotIn('version', manifest, 'no version: each commit reaches the users')
+        self.assertEqual((update.PLUGIN, update.MARKETPLACE), (f"{entry['name']}@{market['name']}", market['name']), 'the plugin an update refreshes')
 
     def test_bootstrap_follows_the_kit_skill(self):
         meta, text = frontmatter(os.path.join(ROOT, 'plugin', 'skills', 'install', 'SKILL.md'))
