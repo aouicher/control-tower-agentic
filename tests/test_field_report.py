@@ -121,6 +121,40 @@ class MailPagingTests(unittest.TestCase):
         self.assertIn('pageToken', text('adapters/email/gmail.md'))
 
 
+class MailRepliesTests(unittest.TestCase):
+    """6. `search_threads` returns only the messages its query matches: with `in:inbox` your replies are not there,
+    so "who wrote last" must come from the whole thread, and a thread already reported is reopened before it is kept."""
+
+    MAIL_JOBS = ('packs/email/jobs/inbox-brief/prompt.md.tmpl', 'packs/email/jobs/mail-follow-ups/prompt.md.tmpl')
+
+    def test_mail_jobs_decide_who_wrote_last_from_the_whole_thread(self):
+        for rel in self.MAIL_JOBS:
+            with self.subTest(prompt=rel):
+                prompt = text(rel)
+                self.assertIn('hides your replies', prompt)
+                self.assertIn('`get_thread` and `messageFormat: METADATA_ONLY`', prompt)
+                self.assertIn('never from the search result', prompt)
+                self.assertIn('never fall back to the full text', prompt)
+                self.assertNotIn('Open only the threads you keep', prompt)
+
+    def test_mail_follow_ups_caps_the_threads_it_opens_and_says_so(self):
+        prompt = text('packs/email/jobs/mail-follow-ups/prompt.md.tmpl')
+        self.assertIn('at most 60 threads in all', prompt)
+        self.assertIn('latest message in the whole thread', prompt)
+        self.assertRegex(prompt, r'Coverage[^\n]*opened and kept per query')
+
+    def test_inbox_brief_leaves_out_answered_threads_and_reopens_carried_over_ones(self):
+        prompt = text('packs/email/jobs/inbox-brief/prompt.md.tmpl')
+        self.assertIn('Leave out a thread whose latest message is yours', prompt)
+        self.assertIn('never carried over without being reopened', prompt)
+        self.assertRegex(prompt, r'Coverage[^\n]*threads opened, threads left out as answered by you')
+
+    def test_the_gmail_guide_warns_that_search_hides_the_other_side(self):
+        guide = text('adapters/email/gmail.md')
+        self.assertIn('only the messages the query matches', guide)
+        self.assertIn('METADATA_ONLY', guide)
+
+
 class RepositoriesTests(unittest.TestCase):
     """5. The repositories to follow are a list given at setup, in library/services.md, read by weekly-digest and debt-review."""
 
