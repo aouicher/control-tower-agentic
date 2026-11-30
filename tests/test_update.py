@@ -271,6 +271,31 @@ class UpdateTests(unittest.TestCase):
             fh.write('A developer\'s line.\n')
         self.assertEqual((weekly().returncode, os.path.exists(said)), (0, False), 'a developer\'s kit: never a notification')
 
+    def test_a_done_update_brings_the_plugin_to_its_latest_version(self):
+        self.install()
+        calls, claude = os.path.join(self._tmp.name, 'calls'), os.path.join(self._tmp.name, 'bin', 'claude')
+        os.makedirs(os.path.dirname(claude))
+        listed = json.dumps([{'id': 'control-tower@control-tower', 'scope': 'user'}])
+        with open(claude, 'w') as fh:
+            fh.write(f'#!/bin/sh\necho "$@" >> "{calls}"\n[ "$2" = list ] && echo \'{listed}\'\nexit 0\n')
+        os.chmod(claude, 0o755)
+        self.upstream()
+        r, out = self.update('--apply', '--to', self.check()['to'])
+        self.assertEqual((r.returncode, out['plugin']), (0, 'updated'), r.stderr)
+        with open(calls) as fh:
+            self.assertEqual(fh.read().splitlines(), ['plugin list --json', 'plugin marketplace update control-tower',
+                                                      'plugin update control-tower@control-tower --scope user'])
+        for script, said in (('echo "[]"', 'not installed'),
+                             (f'[ "$2" = list ] && echo \'{listed}\' && exit 0\necho offline >&2; exit 1', 'not updated: offline'),
+                             ('echo null', 'not updated: '),
+                             (f'echo \'{listed.replace("user", "managed")}\'', 'not updated: installed with scope managed')):
+            with open(claude, 'w') as fh:
+                fh.write(f'#!/bin/sh\n{script}\n')
+            self.commit('README.md', lambda t: t + '\nMore.\n', 'more')
+            r, out = self.update('--apply', '--to', self.check()['to'])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(out['plugin'].startswith(said), (script, out['plugin']))
+
     def test_nothing_to_update_and_no_dry_run(self):
         self.install()
         self.assertEqual(self.check()['behind'], 0)
