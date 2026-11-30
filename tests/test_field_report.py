@@ -121,6 +121,32 @@ class MailPagingTests(unittest.TestCase):
         self.assertIn('pageToken', text('adapters/email/gmail.md'))
 
 
+class MailRepliesTests(unittest.TestCase):
+    """6. `search_threads` returns only the messages its query matches: with `in:inbox` your replies are not there,
+    so "who wrote last" must come from the whole thread, and a thread already reported is reopened before it is kept."""
+
+    MAIL_JOBS = ('packs/email/jobs/inbox-brief/prompt.md.tmpl', 'packs/email/jobs/mail-follow-ups/prompt.md.tmpl')
+
+    def test_mail_jobs_decide_who_wrote_last_from_the_whole_thread(self):
+        for rel in self.MAIL_JOBS:
+            with self.subTest(prompt=rel):
+                prompt = text(rel)
+                self.assertIn('`in:inbox` hides your replies, `in:sent` hides theirs', prompt)
+                self.assertIn('`get_thread` in its metadata-only format', prompt)
+                self.assertIn('never from the search result', prompt)
+
+    def test_inbox_brief_leaves_out_answered_threads_and_reopens_carried_over_ones(self):
+        prompt = text('packs/email/jobs/inbox-brief/prompt.md.tmpl')
+        self.assertIn('Leave out a thread whose latest message is yours', prompt)
+        self.assertIn('never carried over without being reopened', prompt)
+        self.assertIn('answered by you', prompt)
+
+    def test_the_gmail_guide_warns_that_search_hides_the_other_side(self):
+        guide = text('adapters/email/gmail.md')
+        self.assertIn('only the messages the query matches', guide)
+        self.assertIn('METADATA_ONLY', guide)
+
+
 class RepositoriesTests(unittest.TestCase):
     """5. The repositories to follow are a list given at setup, in library/services.md, read by weekly-digest and debt-review."""
 

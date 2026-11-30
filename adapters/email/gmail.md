@@ -39,6 +39,7 @@ Tools listed by the guide: `search_threads`, `get_thread`, `get_message`, `list_
 - Mail holds personal data: keep summaries, never addresses, quotes or attachments.
 - Search with a period and a cap, then open only the threads you report. Write the period in calendar days, `after:YYYY/MM/DD before:YYYY/MM/DD` (`before:` is the day after the last day), never Unix times: the claude.ai Gmail connector returns an empty result, with no error, for `after:<Unix time>`. Then filter the exact hours on each message's own date.
 - `search_threads` returns one page: follow its `pageToken` until there is none before counting or concluding, and write "at least N" while paging has not reached the end. Narrow the query first (`-category:updates`, `-from:noreply`) rather than stopping at a cap.
+- `search_threads` returns, for each thread, only the messages the query matches: with `in:inbox` the user's replies (`SENT`) are missing, with `in:sent` the other person's replies are, and its `messageCount` and latest message are those of the matches, not of the thread. To know who wrote last, open the thread with `get_thread` and `messageFormat: METADATA_ONLY` (sender, date and labels of every message, no text), never conclude from the search.
 - An empty result over more than a day is suspect: say the search is not verified rather than report that there is no mail.
 
 ## Verification
