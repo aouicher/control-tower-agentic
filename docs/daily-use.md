@@ -30,7 +30,7 @@ start my day
 ### Morning (5 minutes)
 
 1. **Open `cockpit.md` in Obsidian.** Overnight jobs and routines have already written their reports in `journal/reports/` (one folder per kind of report), and the cockpit shows what is overdue, what is due today, and your projects with their status (🟢🟠🔴).
-2. **In Claude Code, run `/today`.** It creates today's daily note (agenda and focus) and rewrites `cockpit/today.md`, a page only `/today` writes:
+2. **Read `cockpit/today.md`, or run `/today` in Claude Code.** The `today` job (weekdays 08:35) rewrites `cockpit/today.md`, a page only the `today` skill writes, and adds the focus and agenda to today's daily note when it already exists; run `/today` to create the daily note, to add something or on another day, and `/today refresh` to update the agenda during the day:
 
    ```text
    > /today
@@ -116,7 +116,7 @@ Nothing moves until you confirm, nothing is deleted (old material goes to `_syst
 
 | Kind | Where results land | How to tell it ran |
 |---|---|---|
-| Local jobs (your computer) | `journal/reports/` | `~/.control-tower/logs/<job>.log`; nothing runs while the computer sleeps |
+| Local jobs (your computer) | `journal/reports/`, and the `today` job (every install) writes `cockpit/today.md` | `~/.control-tower/logs/<job>.log`; nothing runs while the computer sleeps |
 | Cloud routines (claude.ai) | `journal/reports/` or the daily note, pushed to the vault's GitHub repository: pull it to see them (see [scheduling](scheduling.md#cloud-routines-and-your-local-vault)) | The routine's page on claude.ai |
 
 A report always says when data was missing ("not verified", "at least N (truncated)"). Silence never means "all green".

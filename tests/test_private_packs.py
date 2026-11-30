@@ -64,7 +64,7 @@ class PrivatePackTests(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(v, '_system', 'dashboards', 'people.base')), 'excluded core file')
             self.assertFalse(os.path.exists(os.path.join(v, '.claude', 'skills', 'time-review')), 'excluded core skill')
             self.assertTrue(os.path.isfile(os.path.join(v, '.claude', 'skills', 'today', 'SKILL.md')), 'the rest of the core stays')
-            self.assertEqual([j['id'] for j in report['jobs']], ['acme-brief'])
+            self.assertEqual([j['id'] for j in report['jobs']], ['today', 'acme-brief'])
             prompt = open(os.path.join(a['ct_home'], 'jobs', 'acme-brief', 'prompt.md'), encoding='utf-8').read()
             self.assertIn('Sam Rivera', prompt)
             fails = [i for i in doctor.check(v, a['ct_home'], 'python3').items if i['level'] == 'FAIL']

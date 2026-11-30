@@ -286,7 +286,7 @@ def cmd_show(args):
         print(f'error: the saved answers are refused by the installer: {why}', file=sys.stderr)
         return 2
     jobs = [{'id': j['id'], 'pack': j['pack'], 'days': j['days'], 'time': j['time'], 'enabled': True} for j in report['jobs']]
-    jobs += [{'id': j['id'], 'enabled': False, 'missing': j['missing']} for j in report['jobs_skipped']]
+    jobs += [{'id': j['id'], 'enabled': False, 'missing': j['missing'], 'off': j['off']} for j in report['jobs_skipped']]
     print(json.dumps({'vault': report['vault'], 'packs': data.get('packs', []), 'tools': data.get('tools', {}),
                       'jobs': sorted(jobs, key=lambda j: j['id']),
                       'schedule': {'kind': scheduler(data), 'applied': schedule_applied(data, args)},

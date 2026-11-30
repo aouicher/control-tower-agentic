@@ -40,7 +40,7 @@ import translate  # noqa: E402
 from toolnames import known_tools, match_tools  # noqa: E402
 from scheduling import CRON_END, apply, cron_header, cron_line, launchd_plist, local_time, pick_scheduler, shift_days  # noqa: E402
 from plan import (ID_RE, MY_PACK, MY_REPORTS, REPO, TOOLS_KEY_ANYWHERE, CorePolicy, InstallError,  # noqa: E402
-                  adapter_allow, approved_servers, bash_parts, connector_adapter, connector_server, guide_needed, local_connection, check_permissions, check_rendered, command_needs, command_problem, describe_rules, expand,
+                  adapter_allow, approved_servers, bash_parts, connector_adapter, connector_server, guide_needed, local_connection, check_permissions, check_rendered, command_needs, command_problem, core_jobs, describe_rules, expand,
                   eligible_jobs, guard_rules, job_adapters, job_capabilities, job_schedule, jload, kit_commit, known_commands, list_packs, mcp_file_findings, mcp_server, my_job_problems, my_jobs, my_routines,
                   on_server, parse_days, permission_problem, recorded_servers, resolve_packs, server_answer_problems, unreachable_servers, vault_settings_findings,
                   EVERYWHERE_MARK, file_sha256, our_shortcut, remove_shortcut, tool_connection, user_skill_path, vault_files)
@@ -402,7 +402,7 @@ def next_steps(repo, answers, jobs_on, jobs_off, routines=(), mcp_blocked=()):
         lines += ['Installed jobs: ' + ', '.join(f"`{j['id']}`" for j in jobs_on) + '. Test one by hand with:', '',
                   '```bash', f"python3 {answers['ct_home']}/bin/run_job.py --job {jobs_on[0]['id']} --ct-home {answers['ct_home']}", '```', '']
     for j in jobs_off:
-        lines.append(f"- `{j['id']}` was not installed: no tool chosen for {', '.join(j['missing'])}.")
+        lines.append(f"- `{j['id']}` was not installed: {j['off']}.")
     lines += ['', '## 4. Cloud routines (optional)', '']
     if routines:
         lines += ['Cloud routines run on a schedule from claude.ai. Those that write notes need to reach this vault: link this computer '
@@ -586,7 +586,8 @@ class Ctx:
         a, on, off = self.a, [], []
         for cap, rules in (a.get('permissions') or {}).items():
             check_permissions(f'answers permissions "{cap}"', rules)
-        pack_jobs, mine = eligible_jobs(a['packs'], self.packs, a['tools']), my_jobs(a)
+        pack_jobs = ([] if self.runtime_only else core_jobs(a['tools'], self.policy)) + eligible_jobs(a['packs'], self.packs, a['tools'])
+        mine = my_jobs(a)
         clash = sorted({j['id'] for j in mine} & {j['id'] for j in pack_jobs})
         if clash:
             raise InstallError(f'your report {", ".join(clash)} has the id of a pack job: choose another id')
@@ -596,9 +597,11 @@ class Ctx:
         known = set((a.get('servers') or {}).values())
         for j in pack_jobs + mine:
             cfg = (a.get('jobs') or {}).get(j['id'], {})
-            if j['missing'] or cfg.get('enabled') is False:
+            if j['missing'] or j['excluded'] or cfg.get('enabled') is False:
+                j['off'] = (f"your private pack leaves out {', '.join(j['excluded'])}" if j['excluded']
+                            else f"needs a tool for {', '.join(j['missing'])}" if j['missing'] else 'disabled')
                 off.append(j)
-                self.report['jobs_skipped'].append({'id': j['id'], 'missing': j['missing']})
+                self.report['jobs_skipped'].append({'id': j['id'], 'missing': j['missing'], 'off': j['off']})
                 continue
             meta = dict(j['meta'])
             meta['schedule'] = job_schedule(meta['schedule'], cfg)
@@ -1013,7 +1016,7 @@ def print_report(report, dry_run):
     print(f"Files: {report['created']} {'would be created' if dry_run else 'created'}, {report['kept']} kept (already existed)")
     print('Jobs: ' + (', '.join(f"{j['id']} ({j['days']} {j['time']})" for j in report['jobs']) or 'none'))
     for j in report['jobs_skipped']:
-        print(f"  skipped {j['id']}: " + (f"needs a tool for {', '.join(j['missing'])}" if j['missing'] else 'disabled'))
+        print(f"  skipped {j['id']}: {j['off']}")
     if report.get('permissions_summary'):
         print('Access the jobs will have (besides reading your vault and writing their reports in it):')
         for p in report['permissions_summary']:

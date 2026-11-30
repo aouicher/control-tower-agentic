@@ -78,7 +78,7 @@ class InstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             a = answers_for(tmp, ['engineering'], tools={'calendar': 'none', 'tracker': 'none', 'code': 'none', 'errors': 'none', 'quality': 'none', 'logs': 'none'})
             report = install.install(a)
-            self.assertEqual(report['jobs'], [])
+            self.assertEqual([j['id'] for j in report['jobs']], ['today'], 'only the core job, which needs no tool')
             self.assertTrue(report['jobs_skipped'])
             self.assertTrue(os.path.isdir(os.path.join(a['vault_path'], '.claude/skills/weekly-digest')))
 
@@ -277,10 +277,10 @@ class RobustnessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             a = answers_for(tmp, ['developer'], tools={'code': 'github', 'tracker': 'none', 'errors': 'none', 'calendar': 'none'})
             ids = {j['id'] for j in install.install(a, dry_run=True)['jobs']}
-            self.assertEqual(ids, {'morning-prs', 'weekly-wrap'}, 'a developer with GitHub only gets the jobs')
+            self.assertEqual(ids, {'today', 'morning-prs', 'weekly-wrap'}, 'a developer with GitHub only gets its jobs and the core job')
             a = answers_for(tmp, ['marketing'], tools={'analytics': 'none', 'crm': 'none', 'tracker': 'none', 'calendar': 'none'})
             ids = {j['id'] for j in install.install(a, dry_run=True)['jobs']}
-            self.assertEqual(ids, {'content-reminders'}, 'a vault-only job needs no tool')
+            self.assertEqual(ids, {'today', 'content-reminders'}, 'a vault-only job needs no tool')
 
     def test_hook_command_survives_spaces_and_quotes(self):
         with tempfile.TemporaryDirectory() as tmp:

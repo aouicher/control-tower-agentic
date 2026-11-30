@@ -208,8 +208,10 @@ class ConfigureTests(unittest.TestCase):
         self.assertIn('com.control-tower.morning-prs.plist', os.listdir(self.la))
         self.assertTrue(self.show()['schedule']['applied'])
         self.assertEqual(self.cli('set', '--job', 'morning-prs', '--enabled', 'false').returncode, 0)
-        self.assertEqual(sorted(os.listdir(self.la)), ['com.control-tower.kit.update.plist', 'com.control-tower.weekly-wrap.plist'],
+        self.assertEqual(sorted(os.listdir(self.la)), ['com.control-tower.kit.update.plist', 'com.control-tower.today.plist',
+                                                       'com.control-tower.weekly-wrap.plist'],
                          'a loaded schedule follows a change, with the weekly look for a new version of the kit')
+        self.assertEqual(self.cli('set', '--job', 'today', '--enabled', 'false').returncode, 0, 'the core job is turned off like any other')
         r = self.cli('set', '--job', 'weekly-wrap', '--enabled', 'false')
         self.assertEqual(r.returncode, 0, 'no job left to load is not a failure: ' + r.stderr)
         self.assertEqual(os.listdir(self.la), [])
@@ -244,6 +246,7 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual(cli('set', '--schedule', 'on').returncode, 0)
         self.assertIn('--job morning-prs', open(store).read())
         self.assertEqual(cli('set', '--job', 'morning-prs', '--enabled', 'false').returncode, 0)
+        self.assertEqual(cli('set', '--job', 'today', '--enabled', 'false').returncode, 0)
         r = cli('set', '--job', 'weekly-wrap', '--enabled', 'false')
         self.assertEqual(r.returncode, 0, 'no job left to load is not a failure: ' + r.stderr)
         self.assertNotIn('control-tower', open(store).read())
