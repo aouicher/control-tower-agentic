@@ -28,7 +28,7 @@ Tools listed by the guide: `search_threads`, `get_thread`, `get_message`, `list_
 | Contract | Gmail |
 |---|---|
 | `thread_id` | thread id from `search_threads` |
-| `subject`, `from`, `received` | the headers of the thread's latest message |
+| `subject`, `from`, `received` | the headers of the thread's latest message, read from `get_thread`, not from `search_threads` |
 | `unread` | the `UNREAD` label |
 | `labels` | label names from `list_labels` |
 | `summary` | written by Claude from `get_thread`, never copied |

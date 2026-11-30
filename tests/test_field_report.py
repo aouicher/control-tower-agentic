@@ -131,15 +131,23 @@ class MailRepliesTests(unittest.TestCase):
         for rel in self.MAIL_JOBS:
             with self.subTest(prompt=rel):
                 prompt = text(rel)
-                self.assertIn('`in:inbox` hides your replies, `in:sent` hides theirs', prompt)
-                self.assertIn('`get_thread` in its metadata-only format', prompt)
+                self.assertIn('hides your replies', prompt)
+                self.assertIn('`get_thread` and `messageFormat: METADATA_ONLY`', prompt)
                 self.assertIn('never from the search result', prompt)
+                self.assertIn('never fall back to the full text', prompt)
+                self.assertNotIn('Open only the threads you keep', prompt)
+
+    def test_mail_follow_ups_caps_the_threads_it_opens_and_says_so(self):
+        prompt = text('packs/email/jobs/mail-follow-ups/prompt.md.tmpl')
+        self.assertIn('at most 60 threads in all', prompt)
+        self.assertIn('latest message in the whole thread', prompt)
+        self.assertRegex(prompt, r'Coverage[^\n]*opened and kept per query')
 
     def test_inbox_brief_leaves_out_answered_threads_and_reopens_carried_over_ones(self):
         prompt = text('packs/email/jobs/inbox-brief/prompt.md.tmpl')
         self.assertIn('Leave out a thread whose latest message is yours', prompt)
         self.assertIn('never carried over without being reopened', prompt)
-        self.assertIn('answered by you', prompt)
+        self.assertRegex(prompt, r'Coverage[^\n]*threads opened, threads left out as answered by you')
 
     def test_the_gmail_guide_warns_that_search_hides_the_other_side(self):
         guide = text('adapters/email/gmail.md')
