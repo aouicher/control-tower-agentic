@@ -12,7 +12,7 @@ Jobs and skills ask for a **capability**, not a product. You choose the tool for
 | `logs` | Service logs | CloudWatch, Datadog |
 | `analytics` | Product and web metrics | Google Analytics, Amplitude |
 | `crm` | Customers and deals | HubSpot |
-| `email` | Your mailbox, for your own reports and when you ask in the vault (no kit report reads it) | Gmail |
+| `email` | Your mailbox, for your own reports and when you ask in the vault (read by the email add-on's two reports, `inbox-brief` and `mail-follow-ups`) | Gmail |
 | `docs` | Your documents and wiki, for your own reports and when you ask in the vault (no kit report reads them) | Notion |
 
 ## How an adapter works

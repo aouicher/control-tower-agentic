@@ -99,6 +99,13 @@ class PrivatePackTests(unittest.TestCase):
                 install.install(answers(tmp, ['developer'], [clash]), dry_run=True)
             self.assertIn('same id', str(ctx.exception))
 
+    def test_a_pack_kind_is_a_profile_or_an_add_on(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for kind in ('profile', 'addon'):
+                plan.resolve_packs(ROOT, {'pack_dirs': [private_pack(os.path.join(tmp, kind), kind=kind)]})
+            with self.assertRaisesRegex(plan.InstallError, 'kind'):
+                plan.resolve_packs(ROOT, {'pack_dirs': [private_pack(os.path.join(tmp, 'typo'), kind='add-on')]})
+
     def test_public_packs_cannot_replace_core_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             kit = os.path.join(tmp, 'kit')

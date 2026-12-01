@@ -35,8 +35,8 @@ Or, from Claude Code, install it as a plugin and type its command:
 Claude asks before downloading the kit. Then it asks:
 
 1. the language of your notes and reports (the rest of the install continues in it, and Claude translates the vault's templates, dashboards and pages into it; only folder names stay in English);
-2. which describes your work: engineering leader, developer, marketing, product (one or more), plus email to bring your inbox in;
-3. which tools you use at work: tick them in a list, and type any other;
+2. which describes your work: engineering leader, developer, marketing or product (one or more);
+3. which tools you use at work: tick them in a list, and type any other. If you tick Gmail, it also asks whether to add the email reports (a weekday inbox brief and Friday follow-ups, read only);
 4. where the vault goes: keep the default, **control-tower-vault** in your home folder (on a Mac, a vault inside iCloud Drive, Documents or Desktop may be blocked for scheduled reports by the privacy rules, which then fail without a window to ask you);
 5. whether `/control-tower` works in all your Claude sessions, or only in the vault;
 6. whether reports run on their own, at the usual times.

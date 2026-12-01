@@ -156,8 +156,9 @@ class SkillTests(unittest.TestCase):
         self.assertIn('"Other"', tools, 'a tool that is not listed is typed')
         self.assertIn('never tick or suggest', tools.lower())
         questions = [q for q in re.findall(r'"([^"]+\?)"', ask) if q not in {q for _, q in steps}]
-        self.assertEqual(len(questions), 1, f'one follow-up only, the conflict: {questions}')
-        self.assertIn(questions[0], tools)
+        self.assertEqual(len(questions), 2, f'two follow-ups only, the conflict and the email reports: {questions}')
+        for question in questions:
+            self.assertIn(question, tools)
         self.assertIn('conflict', tools)
         confirm = section(self.text, '3. Confirm and install')
         for option in ('"Install"', '"Change something"', '"Cancel"'):
@@ -165,6 +166,36 @@ class SkillTests(unittest.TestCase):
         self.assertIn('permissions_summary', confirm, 'the confirmation is also the consent')
         self.assertIn('preview', confirm, 'the user may see only the question: the summary goes in it')
         self.assertNotIn('rm -rf', self.text)
+
+    def test_the_profile_question_leaves_the_add_on_to_the_tools(self):
+        """Email is a tool with two reports, not a way of working: four profiles on one screen, the add-on once Gmail is ticked."""
+        manifests = {d: json.load(open(os.path.join(ROOT, 'packs', d, 'pack.json'), encoding='utf-8')) for d in os.listdir(os.path.join(ROOT, 'packs'))
+                     if os.path.isfile(os.path.join(ROOT, 'packs', d, 'pack.json'))}
+        profiles = sorted(p for p, m in manifests.items() if m.get('kind', 'profile') == 'profile')
+        self.assertEqual(profiles, ['developer', 'engineering', 'marketing', 'product'])
+        self.assertLessEqual(len(profiles), 4, 'one question, one screen (a fifth profile brings the pages back)')
+        self.assertEqual(manifests['email'].get('kind'), 'addon')
+        ask = section(self.text, '2. Ask')
+        profile_step, tools_step = (s for s in re.split(r'\n(?=\d+\. )', ask) if s.startswith(('2.', '3.')))
+        self.assertIn('add-ons left out', profile_step)
+        self.assertNotIn('Email', profile_step)
+        self.assertIn('Follow-up when `email` has a tool', tools_step)
+        self.assertIn('the chosen `packs` gain `email`', tools_step)
+        self.assertIn('`--packs email`', tools_step, 'someone with no profile can still connect a mailbox')
+
+    def test_an_install_needs_a_profile_or_the_email_add_on(self):
+        """What the skill relies on: the email add-on alone is a valid install, an empty list of packs is not."""
+        def check(packs):
+            with tempfile.TemporaryDirectory() as tmp:
+                return install.install({'owner_name': 'Sam Rivera', 'owner_handle': 'sam', 'timezone': 'UTC', 'vault_path': os.path.join(tmp, 'v'),
+                                        'ct_home': os.path.join(tmp, 'ct'), 'packs': packs, 'tools': {'email': 'gmail'}, 'scheduler': 'none'},
+                                       dry_run=True, log=lambda *x: None)
+        self.assertIn('inbox-brief', json.dumps(check(['email'])['jobs']))
+        with self.assertRaisesRegex(install.InstallError, '"packs" is required'):
+            check([])
+        skill = section(self.text, '2. Ask')
+        self.assertIn('At least one profile is needed', skill)
+        self.assertIn('work `email` out again', self.text, 'a changed profile or tool recomputes the add-on')
 
     def test_the_last_step_moves_to_the_vault_session(self):
         last = re.split(r'\n## ', self.text)[-1]
