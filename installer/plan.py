@@ -136,6 +136,11 @@ class Pack:
     manifest: dict
     private: bool
 
+    @property
+    def kind(self):
+        """`profile` (a way of working, offered as such) or `addon` (goes next to a profile); a manifest without one is a profile."""
+        return self.manifest.get('kind', 'profile')
+
 
 def list_packs(repo=REPO):
     base = os.path.join(repo, 'packs')
@@ -245,6 +250,9 @@ CORE_JOBS = os.path.join(REPO, 'core', 'jobs')
 CORE_JOB_IDS = ('today',)  # each runs the vault skill of the same name
 
 
+PACK_KINDS = ('profile', 'addon')  # an add-on is never offered as a profile: it goes next to one
+
+
 def check_pack(pk):
     """Everything about one pack that can be checked before writing: ids, job ids, folders and symlinks, shipped files,
     core policy shape, and the tools its skills ask for."""
@@ -264,6 +272,8 @@ def check_pack(pk):
         contained(os.path.join(pk.dir, pk.manifest['vocabulary']), 'vocabulary')
     if pk.id == MY_PACK:
         raise InstallError(f'pack id "{MY_PACK}" is kept for your own reports: choose another')
+    if pk.kind not in PACK_KINDS:
+        raise InstallError(f'pack "{pk.id}": "kind" is one of {", ".join(PACK_KINDS)} (a typo would turn an add-on into a profile)')
     for j in pk.manifest.get('jobs', []):
         check_id(f'job (pack {pk.id})', j)
         if j in CORE_JOB_IDS:

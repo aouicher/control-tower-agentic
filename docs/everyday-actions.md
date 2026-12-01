@@ -67,7 +67,7 @@ Reports run on their own, at the days and times shown by "check my setup", and w
 | "check my setup" | What is installed, what runs when, what needs your attention |
 | "connect Notion" (or any tool) | Adds the connection and has you sign in when the tool allows it |
 | "every Monday, sum up my tickets" | Writes a report of your own, tries it with you, schedules it |
-| "add the email profile", "write my notes in Deutsch" | Changes your setup after showing what changes |
+| "add the email reports", "write my notes in Deutsch" | Changes your setup after showing what changes |
 | "fix my job", or `/job-permissions` | Explains what a report was refused and asks whether to allow it |
 | "update the kit", "uninstall" | Updates or removes the kit; your notes are never removed |
 

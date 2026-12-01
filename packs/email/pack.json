@@ -1,6 +1,7 @@
 {
   "id": "email",
   "name": "Email",
+  "kind": "addon",
   "audience": "Anyone whose work arrives by email, next to any other profile",
   "summary": "Your inbox in the vault: a weekday morning brief of the threads that need you, a Friday list of the threads waiting on you or on others, and a mail block on the cockpit. Read only: nothing is ever sent, archived or marked.",
   "skills": [],

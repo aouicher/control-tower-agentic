@@ -14,6 +14,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'installer'))
 import install  # noqa: E402
+import plan  # noqa: E402
 import toolnames  # noqa: E402
 
 INSTALL = os.path.join(ROOT, 'installer', 'install.py')
@@ -156,8 +157,9 @@ class SkillTests(unittest.TestCase):
         self.assertIn('"Other"', tools, 'a tool that is not listed is typed')
         self.assertIn('never tick or suggest', tools.lower())
         questions = [q for q in re.findall(r'"([^"]+\?)"', ask) if q not in {q for _, q in steps}]
-        self.assertEqual(len(questions), 1, f'one follow-up only, the conflict: {questions}')
-        self.assertIn(questions[0], tools)
+        self.assertEqual(len(questions), 2, f'two follow-ups only, the conflict and the email reports: {questions}')
+        for question in questions:
+            self.assertIn(question, tools)
         self.assertIn('conflict', tools)
         confirm = section(self.text, '3. Confirm and install')
         for option in ('"Install"', '"Change something"', '"Cancel"'):
@@ -165,6 +167,28 @@ class SkillTests(unittest.TestCase):
         self.assertIn('permissions_summary', confirm, 'the confirmation is also the consent')
         self.assertIn('preview', confirm, 'the user may see only the question: the summary goes in it')
         self.assertNotIn('rm -rf', self.text)
+
+    def test_the_profile_question_leaves_the_add_on_to_the_tools(self):
+        """Email is a tool with two reports, not a way of working: the profiles fit one screen and the add-on is offered with the tools."""
+        packs = plan.resolve_packs(ROOT)
+        profiles = sorted(p for p, pk in packs.items() if pk.kind == 'profile')
+        self.assertLessEqual(len(profiles), 4, 'one question, one screen (a fifth profile brings the pages back)')
+        self.assertEqual(packs['email'].kind, 'addon')
+        self.assertTrue(all(pk.kind in plan.PACK_KINDS for pk in packs.values()))
+        ask = section(self.text, '2. Ask')
+        tools_step = next(s for s in re.split(r'\n(?=\d+\. )', ask) if '--match-tools' in s)
+        self.assertIn('the email reports', tools_step)
+
+    def test_an_install_needs_a_pack_and_the_email_add_on_alone_is_one(self):
+        """What the skill relies on: the email add-on alone is a valid install, an empty list of packs is not."""
+        def check(packs):
+            with tempfile.TemporaryDirectory() as tmp:
+                return install.install({'owner_name': 'Sam Rivera', 'owner_handle': 'sam', 'timezone': 'UTC', 'vault_path': os.path.join(tmp, 'v'),
+                                        'ct_home': os.path.join(tmp, 'ct'), 'packs': packs, 'tools': {'email': 'gmail'}, 'scheduler': 'none'},
+                                       dry_run=True, log=lambda *x: None)
+        self.assertIn('inbox-brief', json.dumps(check(['email'])['jobs']))
+        with self.assertRaisesRegex(install.InstallError, '"packs" is required'):
+            check([])
 
     def test_the_last_step_moves_to_the_vault_session(self):
         last = re.split(r'\n## ', self.text)[-1]

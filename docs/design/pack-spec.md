@@ -34,6 +34,7 @@ Routine prompts follow the job prompt rules of section 3, plus: name connectors 
 {
   "id": "engineering",
   "name": "Engineering leader",
+  "kind": "profile",
   "audience": "Heads of engineering, CTOs, engineering managers",
   "summary": "one sentence",
   "vocabulary": "vocabulary.json",
@@ -54,6 +55,7 @@ Routine prompts follow the job prompt rules of section 3, plus: name connectors 
 }
 ```
 
+- `kind` is `profile` (the default, offered in the install's question "Which describes your work?") or `addon` (never offered there: it extends a profile, keeps that profile's words, has no `vocabulary`, and the install offers it once the tool it needs is chosen). Any other value is refused.
 - Every name listed must exist as a file or folder in the pack (`skills/<name>`, `templates/<name>.md`, `dashboards/<name>.base`, `cockpit/<name>.md`, `jobs/<name>/`, `routines/<name>.md`).
 - `capabilities.required|optional` use the capability ids of section 4. The installer asks `questions` and installs only the adapters and jobs the user can actually run.
 - `questions[].choices` must be tool ids that exist under `adapters/<capability>/` (or `none`).

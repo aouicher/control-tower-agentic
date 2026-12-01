@@ -20,6 +20,6 @@ The reports only read your mail: they never send, reply, forward, draft, label, 
 
 ## Day 1
 
-1. In the vault, say "add the email profile" to `/control-tower`, then connect Gmail.
+1. In the vault, say "add the email reports" to `/control-tower`, then connect Gmail.
 2. Run `inbox-brief` once from `/control-tower` and read `journal/reports/inbox/<today>-inbox.md`.
 3. Move the tasks you agree with out of `#to-triage`.
