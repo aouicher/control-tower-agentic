@@ -1,6 +1,6 @@
 # Packs
 
-A pack is a profile, or an add-on (`"kind": "addon"` in `pack.json`: it is not offered as a profile and goes next to one): it overlays the core vault with extra skills, templates, dashboards, cockpit pages, scheduled jobs and cloud routines. Install one or several; they never collide (this is tested).
+A pack is a profile, or an add-on that goes next to one (see the [pack spec](design/pack-spec.md)): it overlays the core vault with extra skills, templates, dashboards, cockpit pages, scheduled jobs and cloud routines. Install one or several; they never collide (this is tested).
 
 | Pack | For | Skills | Jobs | Needs |
 |---|---|---|---|---|

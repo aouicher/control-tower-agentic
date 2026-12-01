@@ -48,7 +48,7 @@ When the user says "help", "/control-tower help", "what can I do here" or picks 
 ## Change my setup
 
 1. Map the request to ONE change of `python3 <repo>/installer/configure.py set --vault <this vault>`:
-   - add or remove a profile: `--add-pack <id>` or `--remove-pack <id>` (profiles are the packs shown by `show`);
+   - add or remove a profile: `--add-pack <id>` or `--remove-pack <id>` (profiles are the packs shown by `show`; the email reports are the `email` pack: "add the email reports");
    - use another tool for a capability, or none: `--tool <capability>=<tool>` (for example `tracker=linear`, `tracker=none`);
    - move a report: `--job <id> --time HH:MM` and/or `--days mon-fri` (also `weekdays`, `daily`, `mon,wed`);
    - stop or restart a report: `--job <id> --enabled false` or `--enabled true`;

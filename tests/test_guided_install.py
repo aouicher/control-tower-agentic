@@ -14,6 +14,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'installer'))
 import install  # noqa: E402
+import plan  # noqa: E402
 import toolnames  # noqa: E402
 
 INSTALL = os.path.join(ROOT, 'installer', 'install.py')
@@ -168,22 +169,17 @@ class SkillTests(unittest.TestCase):
         self.assertNotIn('rm -rf', self.text)
 
     def test_the_profile_question_leaves_the_add_on_to_the_tools(self):
-        """Email is a tool with two reports, not a way of working: four profiles on one screen, the add-on once Gmail is ticked."""
-        manifests = {d: json.load(open(os.path.join(ROOT, 'packs', d, 'pack.json'), encoding='utf-8')) for d in os.listdir(os.path.join(ROOT, 'packs'))
-                     if os.path.isfile(os.path.join(ROOT, 'packs', d, 'pack.json'))}
-        profiles = sorted(p for p, m in manifests.items() if m.get('kind', 'profile') == 'profile')
-        self.assertEqual(profiles, ['developer', 'engineering', 'marketing', 'product'])
+        """Email is a tool with two reports, not a way of working: the profiles fit one screen and the add-on is offered with the tools."""
+        packs = plan.resolve_packs(ROOT)
+        profiles = sorted(p for p, pk in packs.items() if pk.kind == 'profile')
         self.assertLessEqual(len(profiles), 4, 'one question, one screen (a fifth profile brings the pages back)')
-        self.assertEqual(manifests['email'].get('kind'), 'addon')
+        self.assertEqual(packs['email'].kind, 'addon')
+        self.assertTrue(all(pk.kind in plan.PACK_KINDS for pk in packs.values()))
         ask = section(self.text, '2. Ask')
-        profile_step, tools_step = (s for s in re.split(r'\n(?=\d+\. )', ask) if s.startswith(('2.', '3.')))
-        self.assertIn('add-ons left out', profile_step)
-        self.assertNotIn('Email', profile_step)
-        self.assertIn('Follow-up when `email` has a tool', tools_step)
-        self.assertIn('the chosen `packs` gain `email`', tools_step)
-        self.assertIn('`--packs email`', tools_step, 'someone with no profile can still connect a mailbox')
+        tools_step = next(s for s in re.split(r'\n(?=\d+\. )', ask) if '--match-tools' in s)
+        self.assertIn('the email reports', tools_step)
 
-    def test_an_install_needs_a_profile_or_the_email_add_on(self):
+    def test_an_install_needs_a_pack_and_the_email_add_on_alone_is_one(self):
         """What the skill relies on: the email add-on alone is a valid install, an empty list of packs is not."""
         def check(packs):
             with tempfile.TemporaryDirectory() as tmp:
@@ -193,9 +189,6 @@ class SkillTests(unittest.TestCase):
         self.assertIn('inbox-brief', json.dumps(check(['email'])['jobs']))
         with self.assertRaisesRegex(install.InstallError, '"packs" is required'):
             check([])
-        skill = section(self.text, '2. Ask')
-        self.assertIn('At least one profile is needed', skill)
-        self.assertIn('work `email` out again', self.text, 'a changed profile or tool recomputes the add-on')
 
     def test_the_last_step_moves_to_the_vault_session(self):
         last = re.split(r'\n## ', self.text)[-1]

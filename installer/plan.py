@@ -136,6 +136,11 @@ class Pack:
     manifest: dict
     private: bool
 
+    @property
+    def kind(self):
+        """`profile` (a way of working, offered as such) or `addon` (goes next to a profile); a manifest without one is a profile."""
+        return self.manifest.get('kind', 'profile')
+
 
 def list_packs(repo=REPO):
     base = os.path.join(repo, 'packs')
@@ -267,7 +272,7 @@ def check_pack(pk):
         contained(os.path.join(pk.dir, pk.manifest['vocabulary']), 'vocabulary')
     if pk.id == MY_PACK:
         raise InstallError(f'pack id "{MY_PACK}" is kept for your own reports: choose another')
-    if pk.manifest.get('kind', 'profile') not in PACK_KINDS:
+    if pk.kind not in PACK_KINDS:
         raise InstallError(f'pack "{pk.id}": "kind" is one of {", ".join(PACK_KINDS)} (a typo would turn an add-on into a profile)')
     for j in pk.manifest.get('jobs', []):
         check_id(f'job (pack {pk.id})', j)
